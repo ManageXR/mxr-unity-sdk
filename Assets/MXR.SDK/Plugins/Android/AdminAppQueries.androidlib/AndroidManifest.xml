@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.mxr.unity.sdk.adminappqueries">
+    <!-- Android 11+ hides other apps unless this manifest names what it may see.
+         Every Admin App flavor, including preload, declares this action in bootstrap service. -->
+        <queries>
+            <intent>
+                <action android:name="com.mightyimmersion.mightylibrary.ipc.action.SOCKET_BOOTSTRAP" />
+            </intent>
+        </queries>
+</manifest>
