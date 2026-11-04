@@ -120,7 +120,7 @@ namespace MXR.SDK.Protocol.Tests {
             var result = HandshakeNegotiator.Negotiate(client, server);
 
             Assert.AreEqual(Compatibility.Incompatible, result.Compatibility);
-            Assert.AreEqual(IncompatibilityReason.AdminAppTooOld, result.IncompatibilityReason);
+            Assert.AreEqual(IncompatibilityReason.BadAdminAppHello, result.IncompatibilityReason);
             Assert.That(result.Error, Does.Contain("below its minProtocol"));
         }
 
@@ -272,7 +272,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_ReadsSysReplyPayload() {
             var reply = ServerHelloReply(1, "{\"protocol\":2,\"minProtocol\":2,\"formats\":[\"json\"],\"impl\":\"mxr-admin-app/2.0.0\"}");
 
-            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(reply, 1, out var hello, out var error));
+            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(reply, out var hello, out var error));
             Assert.IsNull(error);
             Assert.AreEqual(2, hello.Protocol);
             Assert.AreEqual(2, hello.MinProtocol);
@@ -286,7 +286,7 @@ namespace MXR.SDK.Protocol.Tests {
             var bytes = EnvelopeCodecRegistry.HelloCodec.Serialize(sent);
             Assert.IsTrue(EnvelopeCodecRegistry.HelloCodec.TryDeserialize(bytes, out var received, out _));
 
-            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(received, 1, out var hello, out _));
+            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(received, out var hello, out _));
             Assert.AreEqual(Compatibility.Compatible, HandshakeNegotiator.Negotiate(
                 HandshakeNegotiator.CreateClientHello(HandshakeNegotiator.DefaultClientImpl),
                 hello).Compatibility);
@@ -296,7 +296,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_IgnoresUnknownFields() {
             var reply = ServerHelloReply(1, "{\"protocol\":2,\"minProtocol\":2,\"formats\":[\"json\"],\"impl\":\"aa\",\"future\":{\"x\":1}}");
 
-            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(reply, 1, out var hello, out _));
+            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(reply, out var hello, out _));
             Assert.AreEqual(2, hello.Protocol);
         }
 
@@ -304,7 +304,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_DefaultsMissingImplToEmpty() {
             var reply = ServerHelloReply(1, "{\"protocol\":2,\"minProtocol\":2,\"formats\":[\"json\"]}");
 
-            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(reply, 1, out var hello, out _));
+            Assert.IsTrue(HandshakeNegotiator.TryReadServerHello(reply, out var hello, out _));
             Assert.AreEqual(string.Empty, hello.Impl);
         }
 
@@ -314,7 +314,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_FailsWhenRequiredFieldMissing(string payload, string field) {
             var reply = ServerHelloReply(1, payload);
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out var hello, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out var hello, out var error));
             Assert.IsNull(hello);
             Assert.That(error, Does.Contain(field));
         }
@@ -325,7 +325,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_FailsOnMalformedPayload(string payload) {
             var reply = ServerHelloReply(1, payload);
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out var hello, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out var hello, out var error));
             Assert.IsNull(hello);
             Assert.IsNotNull(error);
         }
@@ -340,7 +340,7 @@ namespace MXR.SDK.Protocol.Tests {
                 Payload = new byte[] { 0x7B, 0xFF, 0x7D }
             };
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out _, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out _, out var error));
             Assert.That(error, Does.Contain("UTF-8"));
         }
 
@@ -348,16 +348,8 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_FailsOnEmptyPayload() {
             var reply = ServerHelloReply(1, null);
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out _, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out _, out var error));
             Assert.That(error, Does.Contain("empty"));
-        }
-
-        [Test]
-        public void TryReadServerHello_FailsWhenReplyToDoesNotMatchHelloId() {
-            var reply = ServerHelloReply(2, "{\"protocol\":2,\"minProtocol\":2,\"formats\":[\"json\"]}");
-
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out _, out var error));
-            Assert.That(error, Does.Contain("hello id 1"));
         }
 
         [Test]
@@ -370,7 +362,17 @@ namespace MXR.SDK.Protocol.Tests {
                 Payload = Encoding.UTF8.GetBytes("{\"code\":\"sys/badHello\",\"message\":\"nope\",\"retryable\":false}")
             };
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out _, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out _, out var error));
+            Assert.That(error, Does.Contain(ProtocolTypes.Reply));
+            Assert.That(error, Does.Contain(ProtocolTypes.Err));
+        }
+
+        [Test]
+        public void FormatHelloSysErr_IncludesTheErrorCode() {
+            var payload = Encoding.UTF8.GetBytes("{\"code\":\"sys/badHello\",\"message\":\"nope\",\"retryable\":false}");
+
+            var error = HandshakeNegotiator.FormatHelloSysErr(payload);
+
             Assert.That(error, Does.Contain("sys/err"));
             Assert.That(error, Does.Contain("sys/badHello"));
         }
@@ -379,7 +381,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void TryReadServerHello_FailsWhenProtocolBelowMinProtocol() {
             var reply = ServerHelloReply(1, "{\"protocol\":2,\"minProtocol\":3,\"formats\":[\"json\"]}");
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out var hello, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out var hello, out var error));
             Assert.IsNull(hello);
             Assert.That(error, Does.Contain("below minProtocol"));
         }
@@ -393,14 +395,14 @@ namespace MXR.SDK.Protocol.Tests {
                 ReplyTo = 1
             };
 
-            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, 1, out _, out var error));
+            Assert.IsFalse(HandshakeNegotiator.TryReadServerHello(reply, out _, out var error));
             Assert.That(error, Does.Contain(ProtocolTypes.Reply));
         }
 
         [Test]
         public void TryReadServerHello_NullReply_Throws() {
             Assert.Throws<System.ArgumentNullException>(() =>
-                HandshakeNegotiator.TryReadServerHello(null, 1, out _, out _));
+                HandshakeNegotiator.TryReadServerHello(null, out _, out _));
         }
 
         static Envelope ServerHelloReply(long replyTo, string payloadJson) {
