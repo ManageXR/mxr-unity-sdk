@@ -73,4 +73,38 @@ namespace MXR.SDK.Transport {
         /// </summary>
         public string Error { get; }
     }
+
+    /// <summary>
+    /// How <see cref="SocketSession.Run"/> finished. The subtypes are the two endings.
+    /// </summary>
+    public abstract class SessionRunResult {
+        private SessionRunResult() { }
+
+        /// <summary>
+        /// The socket closed after a compatible handshake.
+        /// </summary>
+        public sealed class Closed : SessionRunResult {
+            /// <summary>
+            /// Creates a close result. A close carries no failure text.
+            /// </summary>
+            public Closed() { }
+        }
+
+        /// <summary>
+        /// The hello is incompatible or the read loop threw.
+        /// </summary>
+        public sealed class Failed : SessionRunResult {
+            /// <summary>
+            /// Creates a failed run. <paramref name="failure"/> is the reason.
+            /// </summary>
+            public Failed(string failure) {
+                Failure = failure;
+            }
+
+            /// <summary>
+            /// Why the run failed.
+            /// </summary>
+            public string Failure { get; }
+        }
+    }
 }

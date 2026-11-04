@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 
 using UnityEngine;
+using UnityEngine.Scripting;
 
 namespace MXR.SDK {
     /// <summary>
@@ -229,6 +230,7 @@ namespace MXR.SDK {
                 _owner = owner;
             }
 
+            [Preserve]
             public void onServiceConnected(AndroidJavaObject name, AndroidJavaObject service) {
                 if (service == null) {
                     _owner.ReportSocketNotHandedOver("onBind returned null");
@@ -252,13 +254,16 @@ namespace MXR.SDK {
                 }
             }
 
+            [Preserve]
             public void onServiceDisconnected(AndroidJavaObject name) {
             }
 
+            [Preserve]
             public void onBindingDied(AndroidJavaObject name) {
                 _owner.ReportSocketNotHandedOver("binding died");
             }
 
+            [Preserve]
             public void onNullBinding(AndroidJavaObject name) {
                 _owner.ReportSocketNotHandedOver("onBind returned null");
             }
@@ -272,6 +277,7 @@ namespace MXR.SDK {
                 _owner = owner;
             }
 
+            [Preserve]
             public bool handleMessage(AndroidJavaObject message) {
                 if (message.Get<int>("what") == ReplyTimeout) {
                     _owner.ReportSocketNotHandedOver("bootstrap reply timed out");

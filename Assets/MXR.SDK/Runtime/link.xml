@@ -1,0 +1,7 @@
+<linker>
+  <assembly fullname="com.mxr.unity.sdk">
+    <type fullname="MXR.SDK.SocketBootstrapper/Connection" preserve="all"/>
+    <type fullname="MXR.SDK.SocketBootstrapper/ReplyCallback" preserve="all"/>
+    <type fullname="MXR.SDK.AdminAppMessengerManager/AdminAppMessengerListener" preserve="all"/>
+  </assembly>
+</linker>
