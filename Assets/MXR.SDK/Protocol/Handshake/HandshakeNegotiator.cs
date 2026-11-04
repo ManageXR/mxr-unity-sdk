@@ -63,25 +63,14 @@ namespace MXR.SDK.Protocol.Handshake {
         /// The hello payload is always JSON. Unknown payload fields are ignored.
         /// </summary>
         /// <param name="reply">Envelope the peer sent in answer to our hello.</param>
-        /// <param name="helloId">Id of the hello envelope we sent.</param>
         /// <param name="hello">Server hello when this returns true.</param>
         /// <param name="error">Why the answer is not a usable server hello when this returns false.</param>
-        public static bool TryReadServerHello(Envelope reply, long helloId, out HelloPayload hello, out string error) {
+        public static bool TryReadServerHello(Envelope reply, out HelloPayload hello, out string error) {
             hello = null;
             error = null;
 
             if (reply == null) {
                 throw new ArgumentNullException(nameof(reply));
-            }
-
-            if (reply.ReplyTo != helloId) {
-                error = $"Answer correlates to {FormatReplyTo(reply.ReplyTo)}, not hello id {helloId}.";
-                return false;
-            }
-
-            if (reply.Type == ProtocolTypes.Err) {
-                error = FormatHelloSysErr(reply.Payload);
-                return false;
             }
 
             if (reply.Type != ProtocolTypes.Reply) {
@@ -96,7 +85,7 @@ namespace MXR.SDK.Protocol.Handshake {
 
             ServerHelloWire wire;
             try {
-                wire = DeserializeServerHello(reply.Payload);
+                wire = DeserializeJson<ServerHelloWire>(reply.Payload);
             } catch (DecoderFallbackException ex) {
                 error = $"Server hello payload is not valid UTF-8: {ex.Message}";
                 return false;
@@ -154,8 +143,8 @@ namespace MXR.SDK.Protocol.Handshake {
             var effectiveProtocol = Math.Min(client.Protocol, server.Protocol);
             if (server.Protocol < server.MinProtocol) {
                 return HandshakeResult.CreateIncompatible(
-                    IncompatibilityReason.AdminAppTooOld,
-                    $"Admin App hello protocol {server.Protocol} is below its minProtocol {server.MinProtocol}. Update the Admin App.");
+                    IncompatibilityReason.BadAdminAppHello,
+                    $"Admin App hello protocol {server.Protocol} is below its minProtocol {server.MinProtocol}.");
             }
 
             if (effectiveProtocol < client.MinProtocol) {
@@ -216,43 +205,13 @@ namespace MXR.SDK.Protocol.Handshake {
             return false;
         }
 
-        static string FormatHelloSysErr(byte[] payload) {
-            const string generic = "Admin App rejected the hello with sys/err.";
-            if (payload == null || payload.Length == 0) {
-                return generic;
-            }
-
-            try {
-                var errorPayload = DeserializeErrorPayload(payload);
-                if (errorPayload != null && !string.IsNullOrEmpty(errorPayload.Code)) {
-                    return $"Admin App rejected the hello with sys/err ({errorPayload.Code}).";
-                }
-            } catch (DecoderFallbackException) {
-            } catch (JsonException) {
-            }
-
-            return generic;
-        }
-
         static string JoinFormats(IReadOnlyList<string> formats) {
             return formats == null ? string.Empty : string.Join(", ", formats);
-        }
-
-        static string FormatReplyTo(long? replyTo) {
-            return replyTo.HasValue ? $"id {replyTo.Value}" : "no id";
         }
 
         static byte[] SerializeHelloPayload(HelloPayload payload) {
             var json = JsonConvert.SerializeObject(payload, HelloPayloadSerializerSettings);
             return StrictUtf8.GetBytes(json);
-        }
-
-        static ServerHelloWire DeserializeServerHello(byte[] payload) {
-            return DeserializeJson<ServerHelloWire>(payload);
-        }
-
-        static ErrorPayload DeserializeErrorPayload(byte[] payload) {
-            return DeserializeJson<ErrorPayload>(payload);
         }
 
         static T DeserializeJson<T>(byte[] payload) {
