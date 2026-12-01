@@ -1,0 +1,110 @@
+# One required check for the org ruleset on master/main: the job "pr-gate".
+# It passes only when this repo's real checks on the same commit pass.
+# Skipped and neutral count as pass; a listed check that never starts fails.
+name: PR · Gate
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  checks: read
+  contents: read
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # This repo has no other PR checks (Unity tests need a license).
+  # Start with a secret scan and a package manifest check.
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan for secrets
+        uses: ManageXR/mighty-actions/.github/actions/mighty-secret-scan@main
+        with:
+          scan_mode: diff
+          fail_on_findings: 'true'
+          comment_on_pr: 'true'
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+  package-lint:
+    name: Package manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate UPM package.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=Assets/MXR.SDK/package.json
+          jq -e '.name and .version and .unity' "$f" > /dev/null
+          echo "OK: $(jq -r '.name + "@" + .version' "$f")"
+
+  pr-gate:
+    name: pr-gate
+    needs: [secret-scan, package-lint]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Check-run names to wait for, one per line.
+      PR_CHECKS: |
+        
+      PUSH_CHECKS: |
+        
+      APPEAR_TIMEOUT_SEC: 900
+      FINISH_TIMEOUT_SEC: 4200
+    steps:
+      - name: Check gate jobs in this workflow
+        shell: bash
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"'
+          bad=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(" ")')
+          if [[ -n "$bad" ]]; then echo "::error::Failed gate jobs: $bad"; exit 1; fi
+      - name: Wait for required checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then list="$PR_CHECKS"; else list="$PUSH_CHECKS"; fi
+          mapfile -t names < <(printf '%s\n' "$list" | sed '/^[[:space:]]*$/d;s/^[[:space:]]*//;s/[[:space:]]*$//')
+          if (( ${#names[@]} == 0 )); then echo "No checks to wait for."; exit 0; fi
+          start=$(date +%s)
+          while :; do
+            pending=0; failed=0
+            for n in "${names[@]}"; do
+              row=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" \
+                     -f check_name="$n" -f filter=latest -f per_page=1 \
+                     --jq '.check_runs[0] // empty | "\(.status) \(.conclusion)"')
+              if [[ -z "$row" ]]; then
+                if (( $(date +%s) - start > APPEAR_TIMEOUT_SEC )); then
+                  echo "::error::Check '$n' never started on $SHA"; failed=1
+                else pending=1; fi
+                continue
+              fi
+              read -r status conclusion <<<"$row"
+              if [[ "$status" != "completed" ]]; then pending=1; continue; fi
+              case "$conclusion" in
+                success|skipped|neutral) echo "ok   $n ($conclusion)";;
+                *) echo "::error::Check '$n' concluded $conclusion"; failed=1;;
+              esac
+            done
+            (( failed )) && exit 1
+            (( pending )) || { echo "All required checks passed."; exit 0; }
+            if (( $(date +%s) - start > FINISH_TIMEOUT_SEC )); then
+              echo "::error::Timed out waiting for checks"; exit 1; fi
+            sleep 30
+          done
