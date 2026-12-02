@@ -1,2 +1,6 @@
 # Default owners for everything
 * @ManageXR/unity-external
+
+# CI workflows and this repo's copy of pr-gate decide which checks guard production.
+# A change to them needs a review from eng-admins (Mark, Luke, Nic).
+/.github/ @ManageXR/eng-admins

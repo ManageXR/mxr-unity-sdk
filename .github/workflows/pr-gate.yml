@@ -1,0 +1,159 @@
+# One required check for the org ruleset on master/main: the job "pr-gate".
+# It passes only when this repo's real checks on the same commit pass.
+# A skipped or neutral job counts as pass. A listed check that never starts,
+# or a matrix job skipped before it expands, fails.
+# If you re-run a failed check, re-run pr-gate after it passes.
+name: CI · Gate
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  checks: read
+  contents: read
+
+concurrency:
+  # The event is in the key, so a push run and a PR run on the same commit
+  # do not cancel each other.
+  group: pr-gate-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
+  # Same commit only. Let the run in progress finish, so an edit does not
+  # cancel it and leave a red pr-gate.
+  cancel-in-progress: false
+
+jobs:
+  # This repo has no other PR checks (Unity tests need a license).
+  # Start with a secret scan and a package manifest check.
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # This repo is public, so it cannot use the internal
+      # mighty-secret-scan action. Same tool, version and diff range.
+      - name: Scan PR commits with TruffleHog
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          V=3.88.26
+          curl -sSfL "https://github.com/trufflesecurity/trufflehog/releases/download/v${V}/trufflehog_${V}_linux_amd64.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP" trufflehog
+          git fetch -q origin "$GITHUB_BASE_REF"
+          BASE=$(git merge-base "origin/$GITHUB_BASE_REF" "$HEAD_SHA")
+          # Scan the patches of exactly the PR's commits. A git scan with
+          # --since-commit walks by date, so after a merge from master it
+          # stops early and skips older PR commits.
+          echo "Scanning commits $BASE..$HEAD_SHA"
+          # Added lines only, without the "+" (a removed secret must not
+          # block its own cleanup PR; multi-line keys stay intact).
+          git log -p -U0 --no-color --format='commit %H' "$BASE..$HEAD_SHA" \
+            | awk '/^commit /{print; next} /^\+/ && !/^\+\+\+ / {print substr($0, 2)}' \
+            > "$RUNNER_TEMP/pr-commits.patch"
+          "$RUNNER_TEMP/trufflehog" filesystem "$RUNNER_TEMP/pr-commits.patch" \
+            --results verified,unverified --no-update --fail
+
+  package-lint:
+    name: Package manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate UPM package.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=Assets/MXR.SDK/package.json
+          jq -e '[.name, .version, .unity] | all(type == "string" and length > 0)' "$f" > /dev/null
+          echo "OK: $(jq -r '.name + "@" + .version' "$f")"
+
+  pr-gate:
+    name: pr-gate
+    needs: [secret-scan, package-lint]
+    # always(): a cancelled run must end red, not skipped (a skipped
+    # required check counts as a pass).
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Check-run names to wait for, one per line.
+      PR_CHECKS: |
+        
+      PUSH_CHECKS: |
+        
+      APPEAR_TIMEOUT_SEC: 900
+      FINISH_TIMEOUT_SEC: 4200
+      MAX_API_ERRORS: 20
+    steps:
+      - name: Check gate jobs in this workflow
+        if: ${{ always() }}
+        shell: bash
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key)=\(.value.result)"'
+          bad=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(" ")')
+          if [[ -n "$bad" ]]; then echo "::error::Failed gate jobs: $bad"; exit 1; fi
+      - name: Wait for required checks
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then list="$PUSH_CHECKS"; else list="$PR_CHECKS"; fi
+          mapfile -t names < <(printf '%s\n' "$list" | sed '/^[[:space:]]*$/d;s/^[[:space:]]*//;s/[[:space:]]*$//')
+          if (( ${#names[@]} == 0 )); then echo "No checks to wait for."; exit 0; fi
+          start=$(date +%s); api_errors=0
+          while :; do
+            # One tab-separated line per check run: name, status, conclusion.
+            runs=""; ok=1
+            for page in 1 2 3 4 5; do
+              if ! chunk=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" \
+                     -f filter=latest -f per_page=100 -f page="$page" \
+                     --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv'); then
+                ok=0; break
+              fi
+              [[ -z "$chunk" ]] && break
+              runs+="$chunk"$'\n'
+            done
+            if (( ! ok )); then
+              api_errors=$((api_errors + 1))
+              echo "::warning::GitHub API call failed ($api_errors of $MAX_API_ERRORS); retrying"
+              if (( api_errors >= MAX_API_ERRORS )); then echo "::error::GitHub API kept failing"; exit 1; fi
+              sleep 30; continue
+            fi
+            api_errors=0; pending=0; failed=0
+            for n in "${names[@]}"; do
+              mine=$(printf '%s' "$runs" | awk -F'\t' -v n="$n" '$1 == n')
+              if [[ -z "$mine" ]]; then
+                # A matrix job skipped before it expands (for example by the CI
+                # optimizer) reports its raw name. Its tests did not run: fail.
+                raw=$(printf '%s' "$runs" | awk -F'\t' -v n="$n" '
+                  BEGIN { m = "$" "{{" }
+                  $3 == "skipped" && index($1, m) > 1 { p = substr($1, 1, index($1, m) - 1); if (index(n, p) == 1) print }')
+                if [[ -n "$raw" ]]; then
+                  echo "::error::Check '$n' was skipped before its matrix expanded, so its tests did not run"; failed=1; continue
+                fi
+                if (( $(date +%s) - start > APPEAR_TIMEOUT_SEC )); then
+                  echo "::error::Check '$n' never started on $SHA"; failed=1
+                else pending=1; fi
+                continue
+              fi
+              # Every run with this name must pass (push and PR runs can both exist).
+              while IFS=$'\t' read -r _ status conclusion; do
+                if [[ "$status" != "completed" ]]; then pending=1; continue; fi
+                case "$conclusion" in
+                  success|skipped|neutral) echo "ok   $n ($conclusion)";;
+                  *) echo "::error::Check '$n' concluded $conclusion"; failed=1;;
+                esac
+              done <<<"$mine"
+            done
+            (( failed )) && { echo "::error::After the failed check passes (push a fix or re-run it), re-run this pr-gate job."; exit 1; }
+            (( pending )) || { echo "All required checks passed."; exit 0; }
+            if (( $(date +%s) - start > FINISH_TIMEOUT_SEC )); then
+              echo "::error::Timed out waiting for checks"; exit 1; fi
+            sleep 30
+          done
