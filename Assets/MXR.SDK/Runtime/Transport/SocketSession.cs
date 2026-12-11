@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 
 using MXR.SDK.Protocol;
 using MXR.SDK.Protocol.Framing;
@@ -14,6 +15,8 @@ namespace MXR.SDK.Transport {
     /// <see cref="TryReadNext"/> yields each inbound ack, snapshot, reply, push, channel failure, incompatible hello, or close.
     /// </summary>
     public sealed class SocketSession : IDisposable {
+        const string TAG = "SocketSession";
+
         private readonly SocketConnection _connection;
         private readonly SessionReader _reader;
         private readonly AckTracker _acks;
@@ -112,6 +115,37 @@ namespace MXR.SDK.Transport {
         /// </summary>
         public bool TryReadNext(out SessionEvent next) {
             return _reader.TryReadNext(out next);
+        }
+
+        /// <summary>
+        /// Handshakes, subscribes to the three state channels, and reads until the socket closes.
+        /// </summary>
+        public void Run(Action<string> log) {
+            if (log == null) {
+                throw new ArgumentNullException(nameof(log));
+            }
+
+            try {
+                var handshake = Handshake();
+                if (handshake.Compatibility != Compatibility.Compatible) {
+                    log(TAG + " incompatible " + handshake.Error);
+                    return;
+                }
+
+                Subscribe(StateChannelNames.RuntimeSettings);
+                Subscribe(StateChannelNames.DeviceStatus);
+                Subscribe(StateChannelNames.DeviceData);
+
+                SessionEvent next;
+                while (TryReadNext(out next)) {
+                    Log(log, next);
+                    if (next.Kind == SessionEventKind.Closed || next.Kind == SessionEventKind.Incompatible) {
+                        return;
+                    }
+                }
+            } catch (Exception ex) {
+                log(TAG + " " + ex.Message);
+            }
         }
 
         /// <summary>
@@ -274,6 +308,40 @@ namespace MXR.SDK.Transport {
             if (_connection.IsDisposed) {
                 throw new ObjectDisposedException(nameof(SocketSession));
             }
+        }
+
+        static void Log(Action<string> log, SessionEvent next) {
+            if (next.Kind == SessionEventKind.Snapshot) {
+                log(TAG + " snapshot " + next.Channel + " " + GetString(next.Payload));
+                return;
+            }
+
+            if (next.Kind == SessionEventKind.Reply) {
+                log(TAG + " reply " + GetString(next.Payload));
+                return;
+            }
+
+            if (next.Kind == SessionEventKind.Push) {
+                log(TAG + " push " + next.Channel + " " + GetString(next.Payload));
+                return;
+            }
+
+            if (next.Kind == SessionEventKind.Closed) {
+                log(TAG + " closed " + next.Error);
+                return;
+            }
+
+            if (next.Kind == SessionEventKind.ChannelFailed || next.Kind == SessionEventKind.Incompatible) {
+                log(TAG + " " + next.Kind + " " + next.Channel + " " + next.Error);
+            }
+        }
+
+        static string GetString(byte[] payload) {
+            if (payload == null || payload.Length == 0) {
+                return "";
+            }
+
+            return Encoding.UTF8.GetString(payload);
         }
     }
 }
