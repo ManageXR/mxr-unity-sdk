@@ -17,7 +17,8 @@ namespace MXR.SDK.Protocol.Handshake {
     }
 
     /// <summary>
-    /// Why a handshake is incompatible. Tells support which side needs an update.
+    /// Why a handshake is incompatible.
+    /// <see cref="AdminAppTooOld"/>, <see cref="SdkTooOld"/>, and <see cref="NoCommonFormat"/> name which side to update.
     /// </summary>
     public enum IncompatibilityReason {
         /// <summary>
@@ -38,7 +39,17 @@ namespace MXR.SDK.Protocol.Handshake {
         /// <summary>
         /// The peers share no payload format this SDK can decode.
         /// </summary>
-        NoCommonFormat
+        NoCommonFormat,
+
+        /// <summary>
+        /// The server hello could not be read, or its protocol is below its own minimum.
+        /// </summary>
+        BadAdminAppHello,
+
+        /// <summary>
+        /// The Admin App answered the hello with <c>sys/err</c>.
+        /// </summary>
+        RejectedByAdminApp
     }
 
     /// <summary>
