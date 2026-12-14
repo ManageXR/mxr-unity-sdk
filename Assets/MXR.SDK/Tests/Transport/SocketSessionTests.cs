@@ -224,6 +224,7 @@ namespace MXR.SDK.Transport.Tests {
                 Assert.IsTrue(_session.TryReadNext(out snapshotEvent));
                 Assert.AreEqual(SessionEventKind.Snapshot, snapshotEvent.Kind);
                 Assert.AreEqual(channel, snapshotEvent.Channel);
+                Assert.AreEqual(sent.Id, snapshotEvent.ReplyTo);
                 CollectionAssert.AreEqual(snapshot, snapshotEvent.Payload);
                 Assert.AreEqual(SubscriptionState.ReceivedSnapshot, _registry.GetSubscriptionState(channel));
 
@@ -294,6 +295,7 @@ namespace MXR.SDK.Transport.Tests {
             Assert.IsTrue(_session.TryReadNext(out failed));
             Assert.AreEqual(SessionEventKind.ChannelFailed, failed.Kind);
             Assert.AreEqual("nope", failed.Channel);
+            Assert.AreEqual(sent.Id, failed.ReplyTo);
             StringAssert.Contains("state/unknownChannel", failed.Error);
             Assert.AreEqual(SubscriptionState.SubscribeFailed, _registry.GetSubscriptionState("nope"));
 
@@ -481,6 +483,42 @@ namespace MXR.SDK.Transport.Tests {
         }
 
         [Test]
+        public void Send_OnId_RunsBeforeTheFrameIsWritten() {
+            CompatibleHello();
+            long seen = 0;
+
+            _session.Send(CommandTypes.RequestCastingCode, null, id => {
+                seen = id;
+                Assert.IsNull(FindOfType(DecodeAll(_pipe.Written()), CommandTypes.RequestCastingCode));
+            });
+
+            var sent = LastOfType(DecodeAll(_pipe.Written()), CommandTypes.RequestCastingCode);
+            Assert.AreEqual(seen, sent.Id);
+            Assert.IsNull(sent.Payload);
+        }
+
+        [Test]
+        public void TryReadNext_CommandReply_CarriesReplyTo() {
+            CompatibleHello();
+            long seen = 0;
+            _session.Send(CommandTypes.RequestCastingCode, null, id => seen = id);
+
+            var payload = Encoding.UTF8.GetBytes("{\"code\":\"1234\",\"errorMessage\":\"\",\"expireAt\":9}");
+            _pipe.Enqueue(Frame(Ack(seen)));
+            _pipe.Enqueue(Frame(Reply(seen, 900, payload)));
+
+            SessionEvent ack;
+            Assert.IsTrue(_session.TryReadNext(out ack));
+            Assert.AreEqual(SessionEventKind.PeerAck, ack.Kind);
+
+            SessionEvent reply;
+            Assert.IsTrue(_session.TryReadNext(out reply));
+            Assert.AreEqual(SessionEventKind.Reply, reply.Kind);
+            Assert.AreEqual(seen, reply.ReplyTo);
+            Assert.AreEqual("{\"code\":\"1234\",\"errorMessage\":\"\",\"expireAt\":9}", Encoding.UTF8.GetString(reply.Payload));
+        }
+
+        [Test]
         public void Send_BeforeHandshake_Throws() {
             Assert.Throws<InvalidOperationException>(() => _session.Send(CommandTypes.PowerOff));
         }
@@ -565,7 +603,7 @@ namespace MXR.SDK.Transport.Tests {
             return frames;
         }
 
-        static Envelope LastOfType(List<Envelope> frames, string type) {
+        static Envelope FindOfType(List<Envelope> frames, string type) {
             Envelope found = null;
             foreach (var frame in frames) {
                 if (frame.Type == type) {
@@ -573,6 +611,11 @@ namespace MXR.SDK.Transport.Tests {
                 }
             }
 
+            return found;
+        }
+
+        static Envelope LastOfType(List<Envelope> frames, string type) {
+            var found = FindOfType(frames, type);
             Assert.IsNotNull(found, type);
             return found;
         }

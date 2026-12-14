@@ -46,11 +46,12 @@ namespace MXR.SDK.Transport {
         /// <summary>
         /// Creates a session event.
         /// </summary>
-        public SessionEvent(SessionEventKind kind, string channel, byte[] payload, string error) {
+        public SessionEvent(SessionEventKind kind, string channel, byte[] payload, string error, long? replyTo = null) {
             Kind = kind;
             Channel = channel;
             Payload = payload;
             Error = error;
+            ReplyTo = replyTo;
         }
 
         /// <summary>
@@ -72,6 +73,11 @@ namespace MXR.SDK.Transport {
         /// Incompatible reason, channel error, or close reason.
         /// </summary>
         public string Error { get; }
+
+        /// <summary>
+        /// The request id this snapshot, reply, or channel failure answers. Null when the frame has no <c>replyTo</c>.
+        /// </summary>
+        public long? ReplyTo { get; }
     }
 
     /// <summary>

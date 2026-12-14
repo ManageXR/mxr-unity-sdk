@@ -143,6 +143,14 @@ namespace MXR.SDK.Transport {
         /// The Admin App answers with <c>sys/reply</c> or <c>sys/err</c>.
         /// </summary>
         public void Send(string type, byte[] payload) {
+            Send(type, payload, null);
+        }
+
+        /// <summary>
+        /// Sends one domain command. <paramref name="onId"/> runs after the id is chosen and before the frame is written,
+        /// so a reply can be matched to this request. <paramref name="payload"/> is the JSON body, or null when the command has none.
+        /// </summary>
+        public void Send(string type, byte[] payload, Action<long> onId) {
             ThrowIfDisposed();
             if (type == null) {
                 throw new ArgumentNullException(nameof(type));
@@ -162,6 +170,10 @@ namespace MXR.SDK.Transport {
 
             var id = NextId();
             lock (_idLock) {
+                if (onId != null) {
+                    onId(id);
+                }
+
                 SendTracked(new Envelope {
                     V = _protocol,
                     Type = type,
@@ -369,12 +381,12 @@ namespace MXR.SDK.Transport {
             if (envelope.Type == ProtocolTypes.Reply) {
                 if (channel != null) {
                     if (_registry.MarkSnapshotReceived(channel) == SnapshotReceivedResult.Received) {
-                        return new SessionEvent(SessionEventKind.Snapshot, channel, envelope.Payload, null);
+                        return new SessionEvent(SessionEventKind.Snapshot, channel, envelope.Payload, null, envelope.ReplyTo);
                     }
                 }
 
                 // An already recorded or missing subscription isn't a new snapshot, but the reply is still valid.
-                return new SessionEvent(SessionEventKind.Reply, null, envelope.Payload, null);
+                return new SessionEvent(SessionEventKind.Reply, null, envelope.Payload, null, envelope.ReplyTo);
             }
 
             if (channel != null) {
@@ -386,7 +398,7 @@ namespace MXR.SDK.Transport {
                 }
             }
 
-            return new SessionEvent(SessionEventKind.ChannelFailed, channel, null, error.GetErrorString());
+            return new SessionEvent(SessionEventKind.ChannelFailed, channel, null, error.GetErrorString(), envelope.ReplyTo);
         }
 
         private SessionEvent ClosedEvent(string reason) {

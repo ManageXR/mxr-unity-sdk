@@ -28,6 +28,8 @@ namespace MXR.SDK {
         private string _lastDeviceData = string.Empty;
         private string _lastWifiNetworks = string.Empty;
         private string _lastWifiConnectionStatus = string.Empty;
+        private readonly HashSet<long> _castingReplyIds = new HashSet<long>();
+        private readonly object _castingReplyLock = new object();
 
         /// <summary>
         /// Binds the Admin App socket and applies state-channel snapshots on the player thread.
@@ -278,8 +280,39 @@ namespace MXR.SDK {
         public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
         public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
         public void SendAnalyticsEvent(string eventJson) { LogIgnored(nameof(SendAnalyticsEvent)); }
-        public void RequestCastingCode() { LogIgnored(nameof(RequestCastingCode)); }
-        public void StopCasting() { LogIgnored(nameof(StopCasting)); }
+        
+        /// <summary>
+        /// Asks the Admin App for a casting code. The <c>sys/reply</c> body is <see cref="CastingCodeStatus"/>.
+        /// </summary>
+        public void RequestCastingCode() {
+            if (!IsConnectedToAdminApp) {
+                Log(LogType.Warning, CommandTypes.RequestCastingCode + " ignored. System is not available (not connected to the Admin App).");
+                return;
+            }
+
+            long tracked = 0;
+            try {
+                if (!_client.TrySend(CommandTypes.RequestCastingCode, null, id => {
+                    tracked = id;
+                    TrackCastingReply(id);
+                })) {
+                    Log(LogType.Warning, CommandTypes.RequestCastingCode + " ignored. System is not available (not connected to the Admin App).");
+                }
+            } catch (Exception ex) {
+                if (tracked != 0) {
+                    ForgetCastingReply(tracked);
+                }
+
+                Log(LogType.Error, CommandTypes.RequestCastingCode + " failed: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Asks the Admin App to stop casting.
+        /// </summary>
+        public void StopCasting() {
+            Send(CommandTypes.StopCasting);
+        }
 
         private void OnClientState(SocketClient.State state) {
             Dispatcher.RunOnMainThread(() => {
@@ -288,6 +321,10 @@ namespace MXR.SDK {
                 }
 
                 var connected = state == SocketClient.State.Connected;
+                if (_connected && !connected) {
+                    ClearCastingReplies();
+                }
+
                 if (_connected == connected) {
                     return;
                 }
@@ -298,6 +335,23 @@ namespace MXR.SDK {
         }
 
         private void OnSessionEvent(SessionEvent next) {
+            if (next.Kind == SessionEventKind.Closed) {
+                ClearCastingReplies();
+                return;
+            }
+
+            // Casting code reply check
+            if (next.ReplyTo.HasValue && TakeCastingReply(next.ReplyTo.Value)) {
+                if (next.Kind == SessionEventKind.Reply 
+                && next.Payload != null 
+                && next.Payload.Length > 0) {
+                    var codeJson = Encoding.UTF8.GetString(next.Payload);
+                    Dispatcher.RunOnMainThread(() => ApplyCastingCode(codeJson));
+                }
+
+                return;
+            }
+
             if (next.Kind != SessionEventKind.Snapshot && next.Kind != SessionEventKind.Push) {
                 return;
             }
@@ -410,6 +464,40 @@ namespace MXR.SDK {
             _lastWifiConnectionStatus = json;
             WifiConnectionStatus = status;
             OnWifiConnectionStatusChange?.Invoke(status);
+        }
+
+        private void ApplyCastingCode(string json) {
+            var status = Deserialize<CastingCodeStatus>(json, nameof(CastingCodeStatus));
+            if (status == null) {
+                return;
+            }
+
+            CastingCodeStatus = status;
+            OnCastingCodeStatusChanged?.Invoke(status);
+        }
+
+        private void TrackCastingReply(long id) {
+            lock (_castingReplyLock) {
+                _castingReplyIds.Add(id);
+            }
+        }
+
+        private void ForgetCastingReply(long id) {
+            lock (_castingReplyLock) {
+                _castingReplyIds.Remove(id);
+            }
+        }
+
+        private bool TakeCastingReply(long id) {
+            lock (_castingReplyLock) {
+                return _castingReplyIds.Remove(id);
+            }
+        }
+
+        private void ClearCastingReplies() {
+            lock (_castingReplyLock) {
+                _castingReplyIds.Clear();
+            }
         }
 
         private T Deserialize<T>(string json, string label) where T : class {

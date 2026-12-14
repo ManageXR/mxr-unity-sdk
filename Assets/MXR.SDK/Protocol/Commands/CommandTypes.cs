@@ -25,5 +25,8 @@ namespace MXR.SDK.Protocol {
 
         public const string UploadDeviceLogs = "diagnostics/uploadLogs";
         public const string CheckDb = "diagnostics/checkDb";
+
+        public const string RequestCastingCode = "casting/requestCode";
+        public const string StopCasting = "casting/stop";
     }
 }

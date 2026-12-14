@@ -32,6 +32,8 @@ namespace MXR.SDK.Protocol.Tests {
             Assert.AreEqual("runtimeSettings/overrideKioskApp", CommandTypes.OverrideKioskApp);
             Assert.AreEqual("diagnostics/uploadLogs", CommandTypes.UploadDeviceLogs);
             Assert.AreEqual("diagnostics/checkDb", CommandTypes.CheckDb);
+            Assert.AreEqual("casting/requestCode", CommandTypes.RequestCastingCode);
+            Assert.AreEqual("casting/stop", CommandTypes.StopCasting);
         }
 
         [Test]
