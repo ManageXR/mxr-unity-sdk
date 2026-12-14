@@ -43,6 +43,7 @@ namespace MXR.SDK.Transport.Tests {
             Assert.AreEqual(1, Count(written, "\"channel\":\"runtimeSettings\""));
             Assert.AreEqual(1, Count(written, "\"channel\":\"deviceStatus\""));
             Assert.AreEqual(1, Count(written, "\"channel\":\"deviceData\""));
+            Assert.AreEqual(1, Count(written, "\"channel\":\"contentCommand\""));
         }
 
         [Test]
