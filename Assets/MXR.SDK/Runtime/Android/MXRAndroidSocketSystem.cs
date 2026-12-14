@@ -133,7 +133,7 @@ namespace MXR.SDK {
         /// which the Admin App handles as <c>FORCE_DEFAULT_DEVICE_EXPERIENCE</c>.
         /// </summary>
         public void DisableKioskMode() {
-            Send(CommandTypes.DisableKiosk);
+            Send(Commands.DisableKiosk);
         }
 
         /// <summary>
@@ -141,27 +141,27 @@ namespace MXR.SDK {
         /// which the Admin App handles as <c>STOP_FORCING_DEFAULT_DEVICE_EXPERIENCE</c>.
         /// </summary>
         public void EnableKioskMode() {
-            Send(CommandTypes.EnableKiosk);
+            Send(Commands.EnableKiosk);
         }
 
         /// <summary>
         /// Asks the Admin App to set the kiosk app.
         /// </summary>
         public void OverrideKioskApp(string packageName) {
-            Send(CommandTypes.OverrideKioskApp, JsonBytes(new PackageNamePayload(packageName)));
+            Send(Commands.OverrideKioskApp, JsonBytes(new PackageNamePayload(packageName)));
         }
         /// <summary>
         /// Asks the Admin App to kill the app.
         /// </summary>
         public void KillApp(string packageName) {
-            Send(CommandTypes.KillApp, JsonBytes(new PackageNamePayload(packageName)));
+            Send(Commands.KillApp, JsonBytes(new PackageNamePayload(packageName)));
         }
 
         /// <summary>
         /// Asks the Admin App to retry the download for one package.
         /// </summary>
         public void RetryAppDownload(string packageName) {
-            Send(CommandTypes.RetryAppDownload, JsonBytes(new PackageNamePayload(packageName)));
+            Send(Commands.RetryAppDownload, JsonBytes(new PackageNamePayload(packageName)));
         }
 
         /// <summary>
@@ -181,42 +181,42 @@ namespace MXR.SDK {
         /// Asks the Admin App to restart the app.
         /// </summary>
         public void RestartApp(string packageName) {
-            Send(CommandTypes.RestartApp, JsonBytes(new PackageNamePayload(packageName)));
+            Send(Commands.RestartApp, JsonBytes(new PackageNamePayload(packageName)));
         }
 
         /// <summary>
         /// Asks the Admin App to leave the home screen.
         /// </summary>
         public void ExitLauncher() {
-            Send(CommandTypes.ExitHomeScreen);
+            Send(Commands.ExitHomeScreen);
         }
 
         /// <summary>
         /// Asks the Admin App to power off.
         /// </summary>
         public void Shutdown() {
-            Send(CommandTypes.PowerOff);
+            Send(Commands.PowerOff);
         }
 
         /// <summary>
         /// Asks the Admin App to reboot.
         /// </summary>
         public void Reboot() {
-            Send(CommandTypes.PowerReboot);
+            Send(Commands.PowerReboot);
         }
 
         /// <summary>
         /// Asks the Admin App for the current Wi-Fi connection.
         /// </summary>
         public void RefreshWifiConnectionStatus() {
-            Send(CommandTypes.WifiConnectionStatus);
+            Send(Commands.WifiConnectionStatus);
         }
 
         /// <summary>
         /// Asks the Admin App to scan for Wi-Fi networks.
         /// </summary>
         public void RefreshWifiNetworks() {
-            Send(CommandTypes.WifiScan);
+            Send(Commands.WifiScan);
         }
 
         /// <summary>
@@ -227,7 +227,7 @@ namespace MXR.SDK {
                 password = string.Empty;
             }
 
-            Send(CommandTypes.WifiConnect, JsonBytes(new WifiNetworkPayload(ssid, password)));
+            Send(Commands.WifiConnect, JsonBytes(new WifiNetworkPayload(ssid, password)));
         }
 
         /// <summary>
@@ -239,42 +239,42 @@ namespace MXR.SDK {
             }
 
             var json = JsonConvert.SerializeObject(request, Formatting.None, new StringEnumConverter());
-            Send(CommandTypes.WifiConnect, Encoding.UTF8.GetBytes(json));
+            Send(Commands.WifiConnect, Encoding.UTF8.GetBytes(json));
         }
 
         /// <summary>
         /// Asks the Admin App to turn Wi-Fi off.
         /// </summary>
         public void DisableWifi() {
-            Send(CommandTypes.WifiDisable);
+            Send(Commands.WifiDisable);
         }
 
         /// <summary>
         /// Asks the Admin App to turn Wi-Fi on.
         /// </summary>
         public void EnableWifi() {
-            Send(CommandTypes.WifiEnable);
+            Send(Commands.WifiEnable);
         }
 
         /// <summary>
         /// Asks the Admin App to forget a network. The body is the SSID only.
         /// </summary>
         public void ForgetWifiNetwork(string ssid) {
-            Send(CommandTypes.WifiForget, JsonBytes(new WifiNetworkPayload(ssid, null)));
+            Send(Commands.WifiForget, JsonBytes(new WifiNetworkPayload(ssid, null)));
         }
         
         /// <summary>
         /// Asks the Admin App to check the database.
         /// </summary>
         public void Sync() {
-            Send(CommandTypes.CheckDb);
+            Send(Commands.CheckDb);
         }
 
         /// <summary>
         /// Asks the Admin App to upload device logs.
         /// </summary>
         public void UploadDeviceLogs() {
-            Send(CommandTypes.UploadDeviceLogs);
+            Send(Commands.UploadDeviceLogs);
         }
         
         public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
@@ -292,24 +292,24 @@ namespace MXR.SDK {
         /// </summary>
         public void RequestCastingCode() {
             if (!IsConnectedToAdminApp) {
-                Log(LogType.Warning, CommandTypes.RequestCastingCode + " ignored. System is not available (not connected to the Admin App).");
+                Log(LogType.Warning, Commands.RequestCastingCode + " ignored. System is not available (not connected to the Admin App).");
                 return;
             }
 
             long tracked = 0;
             try {
-                if (!_client.TrySend(CommandTypes.RequestCastingCode, null, id => {
+                if (!_client.TrySend(Commands.RequestCastingCode, null, id => {
                     tracked = id;
                     TrackCastingReply(id);
                 })) {
-                    Log(LogType.Warning, CommandTypes.RequestCastingCode + " ignored. System is not available (not connected to the Admin App).");
+                    Log(LogType.Warning, Commands.RequestCastingCode + " ignored. System is not available (not connected to the Admin App).");
                 }
             } catch (Exception ex) {
                 if (tracked != 0) {
                     ForgetCastingReply(tracked);
                 }
 
-                Log(LogType.Error, CommandTypes.RequestCastingCode + " failed: " + ex.Message);
+                Log(LogType.Error, Commands.RequestCastingCode + " failed: " + ex.Message);
             }
         }
 
@@ -317,7 +317,7 @@ namespace MXR.SDK {
         /// Asks the Admin App to stop casting.
         /// </summary>
         public void StopCasting() {
-            Send(CommandTypes.StopCasting);
+            Send(Commands.StopCasting);
         }
 
         private void OnClientState(SocketClient.State state) {

@@ -456,12 +456,12 @@ namespace MXR.SDK.Transport.Tests {
         public void Send_AfterHandshake_WritesPowerCommands() {
             CompatibleHello();
 
-            _session.Send(CommandTypes.PowerOff);
-            _session.Send(CommandTypes.PowerReboot);
+            _session.Send(Commands.PowerOff);
+            _session.Send(Commands.PowerReboot);
 
             var written = DecodeAll(_pipe.Written());
-            var off = LastOfType(written, CommandTypes.PowerOff);
-            var reboot = LastOfType(written, CommandTypes.PowerReboot);
+            var off = LastOfType(written, Commands.PowerOff);
+            var reboot = LastOfType(written, Commands.PowerReboot);
             Assert.IsTrue(off.Id.HasValue);
             Assert.IsNull(off.Payload);
             Assert.IsTrue(reboot.Id.HasValue);
@@ -476,9 +476,9 @@ namespace MXR.SDK.Transport.Tests {
             CompatibleHello();
             var payload = Encoding.UTF8.GetBytes("{\"packageName\":\"com.example.app\"}");
 
-            _session.Send(CommandTypes.KillApp, payload);
+            _session.Send(Commands.KillApp, payload);
 
-            var sent = LastOfType(DecodeAll(_pipe.Written()), CommandTypes.KillApp);
+            var sent = LastOfType(DecodeAll(_pipe.Written()), Commands.KillApp);
             Assert.AreEqual("{\"packageName\":\"com.example.app\"}", Encoding.UTF8.GetString(sent.Payload));
         }
 
@@ -487,12 +487,12 @@ namespace MXR.SDK.Transport.Tests {
             CompatibleHello();
             long seen = 0;
 
-            _session.Send(CommandTypes.RequestCastingCode, null, id => {
+            _session.Send(Commands.RequestCastingCode, null, id => {
                 seen = id;
-                Assert.IsNull(FindOfType(DecodeAll(_pipe.Written()), CommandTypes.RequestCastingCode));
+                Assert.IsNull(FindOfType(DecodeAll(_pipe.Written()), Commands.RequestCastingCode));
             });
 
-            var sent = LastOfType(DecodeAll(_pipe.Written()), CommandTypes.RequestCastingCode);
+            var sent = LastOfType(DecodeAll(_pipe.Written()), Commands.RequestCastingCode);
             Assert.AreEqual(seen, sent.Id);
             Assert.IsNull(sent.Payload);
         }
@@ -501,7 +501,7 @@ namespace MXR.SDK.Transport.Tests {
         public void TryReadNext_CommandReply_CarriesReplyTo() {
             CompatibleHello();
             long seen = 0;
-            _session.Send(CommandTypes.RequestCastingCode, null, id => seen = id);
+            _session.Send(Commands.RequestCastingCode, null, id => seen = id);
 
             var payload = Encoding.UTF8.GetBytes("{\"code\":\"1234\",\"errorMessage\":\"\",\"expireAt\":9}");
             _pipe.Enqueue(Frame(Ack(seen)));
@@ -520,7 +520,7 @@ namespace MXR.SDK.Transport.Tests {
 
         [Test]
         public void Send_BeforeHandshake_Throws() {
-            Assert.Throws<InvalidOperationException>(() => _session.Send(CommandTypes.PowerOff));
+            Assert.Throws<InvalidOperationException>(() => _session.Send(Commands.PowerOff));
         }
 
         static EpipeException BrokenPipe() {
