@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
+using MXR.SDK.Protocol;
 using MXR.SDK.Protocol.Subscriptions;
 using MXR.SDK.Transport;
 
@@ -14,8 +15,7 @@ namespace MXR.SDK {
     /// Socket implementation of <see cref="IMXRSystem"/>.
     /// <see cref="MXRManager.Init"/> constructs this on Android when no system is passed.
     /// <see cref="DeviceData"/>, <see cref="DeviceStatus"/>, and <see cref="RuntimeSettingsSummary"/>
-    /// come from the socket state channels. Commands, Wi-Fi, home screen, casting, and analytics
-    /// have no socket message yet.
+    /// come from the socket state channels.
     /// </summary>
     public class MXRAndroidSocketSystem : IMXRSystem {
         private static readonly string Tag = "MXRAndroidSocketSystem";
@@ -113,8 +113,19 @@ namespace MXR.SDK {
         public void RetryAppDownload(string packageName) { LogIgnored(nameof(RetryAppDownload)); }
         public void RetryAppDownloads(IEnumerable<string> packageNames) { LogIgnored(nameof(RetryAppDownloads)); }
         public void RestartApp(string packageName) { LogIgnored(nameof(RestartApp)); }
-        public void Shutdown() { LogIgnored(nameof(Shutdown)); }
-        public void Reboot() { LogIgnored(nameof(Reboot)); }
+        /// <summary>
+        /// Asks the Admin App to power off.
+        /// </summary>
+        public void Shutdown() {
+            Send(CommandTypes.PowerOff);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to reboot.
+        /// </summary>
+        public void Reboot() {
+            Send(CommandTypes.PowerReboot);
+        }
         public void Sync() { LogIgnored(nameof(Sync)); }
         public void RefreshWifiConnectionStatus() { LogIgnored(nameof(RefreshWifiConnectionStatus)); }
         public void RefreshWifiNetworks() { LogIgnored(nameof(RefreshWifiNetworks)); }
@@ -242,6 +253,21 @@ namespace MXR.SDK {
             } catch (Exception ex) {
                 Log(LogType.Error, "Unexpected error in " + label + ": " + ex.GetType().Name + ": " + ex.Message);
                 return null;
+            }
+        }
+
+        private void Send(string type) {
+            if (!IsConnectedToAdminApp) {
+                Log(LogType.Warning, type + " ignored. System is not available (not connected to the Admin App).");
+                return;
+            }
+
+            try {
+                if (!_client.TrySend(type)) {
+                    Log(LogType.Warning, type + " ignored. System is not available (not connected to the Admin App).");
+                }
+            } catch (Exception ex) {
+                Log(LogType.Error, type + " failed: " + ex.Message);
             }
         }
 
