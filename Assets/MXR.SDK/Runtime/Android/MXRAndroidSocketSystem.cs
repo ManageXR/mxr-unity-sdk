@@ -261,13 +261,25 @@ namespace MXR.SDK {
             Send(CommandTypes.WifiForget, JsonBytes(new WifiNetworkPayload(ssid, null)));
         }
         
-        public void Sync() { LogIgnored(nameof(Sync)); }
+        /// <summary>
+        /// Asks the Admin App to check the database.
+        /// </summary>
+        public void Sync() {
+            Send(CommandTypes.CheckDb);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to upload device logs.
+        /// </summary>
+        public void UploadDeviceLogs() {
+            Send(CommandTypes.UploadDeviceLogs);
+        }
+
         public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
         public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
         public void SendAnalyticsEvent(string eventJson) { LogIgnored(nameof(SendAnalyticsEvent)); }
         public void RequestCastingCode() { LogIgnored(nameof(RequestCastingCode)); }
         public void StopCasting() { LogIgnored(nameof(StopCasting)); }
-        public void UploadDeviceLogs() { LogIgnored(nameof(UploadDeviceLogs)); }
 
         private void OnClientState(SocketClient.State state) {
             Dispatcher.RunOnMainThread(() => {

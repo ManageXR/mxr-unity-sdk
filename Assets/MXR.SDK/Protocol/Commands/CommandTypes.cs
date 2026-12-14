@@ -22,5 +22,8 @@ namespace MXR.SDK.Protocol {
         public const string EnableKiosk = "runtimeSettings/enableKiosk";
         public const string DisableKiosk = "runtimeSettings/disableKiosk";
         public const string OverrideKioskApp = "runtimeSettings/overrideKioskApp";
+
+        public const string UploadDeviceLogs = "diagnostics/uploadLogs";
+        public const string CheckDb = "diagnostics/checkDb";
     }
 }

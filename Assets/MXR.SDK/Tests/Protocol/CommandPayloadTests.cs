@@ -30,6 +30,8 @@ namespace MXR.SDK.Protocol.Tests {
             Assert.AreEqual("runtimeSettings/enableKiosk", CommandTypes.EnableKiosk);
             Assert.AreEqual("runtimeSettings/disableKiosk", CommandTypes.DisableKiosk);
             Assert.AreEqual("runtimeSettings/overrideKioskApp", CommandTypes.OverrideKioskApp);
+            Assert.AreEqual("diagnostics/uploadLogs", CommandTypes.UploadDeviceLogs);
+            Assert.AreEqual("diagnostics/checkDb", CommandTypes.CheckDb);
         }
 
         [Test]
