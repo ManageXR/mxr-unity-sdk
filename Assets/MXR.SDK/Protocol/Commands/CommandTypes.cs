@@ -6,5 +6,10 @@ namespace MXR.SDK.Protocol {
     public static class CommandTypes {
         public const string PowerOff = "power/off";
         public const string PowerReboot = "power/reboot";
+
+        public const string ExitHomeScreen = "app/exitHomeScreen";
+        public const string KillApp = "app/kill";
+        public const string RestartApp = "app/restart";
+        public const string RetryAppDownload = "app/retryDownload";
     }
 }

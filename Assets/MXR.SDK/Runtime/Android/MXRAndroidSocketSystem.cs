@@ -109,10 +109,47 @@ namespace MXR.SDK {
         public void DisableKioskMode() { LogIgnored(nameof(DisableKioskMode)); }
         public void EnableKioskMode() { LogIgnored(nameof(EnableKioskMode)); }
         public void OverrideKioskApp(string packageName) { LogIgnored(nameof(OverrideKioskApp)); }
-        public void KillApp(string packageName) { LogIgnored(nameof(KillApp)); }
-        public void RetryAppDownload(string packageName) { LogIgnored(nameof(RetryAppDownload)); }
-        public void RetryAppDownloads(IEnumerable<string> packageNames) { LogIgnored(nameof(RetryAppDownloads)); }
-        public void RestartApp(string packageName) { LogIgnored(nameof(RestartApp)); }
+        /// <summary>
+        /// Asks the Admin App to kill the app.
+        /// </summary>
+        public void KillApp(string packageName) {
+            Send(CommandTypes.KillApp, JsonBytes(new PackageNamePayload(packageName)));
+        }
+
+        /// <summary>
+        /// Asks the Admin App to retry the download for one package.
+        /// </summary>
+        public void RetryAppDownload(string packageName) {
+            Send(CommandTypes.RetryAppDownload, JsonBytes(new PackageNamePayload(packageName)));
+        }
+
+        /// <summary>
+        /// Asks the Admin App to retry each download. Each name is one <c>app/retryDownload</c>.
+        /// </summary>
+        public void RetryAppDownloads(IEnumerable<string> packageNames) {
+            if (packageNames == null) {
+                throw new ArgumentNullException(nameof(packageNames));
+            }
+
+            foreach (var packageName in packageNames) {
+                RetryAppDownload(packageName);
+            }
+        }
+
+        /// <summary>
+        /// Asks the Admin App to restart the app.
+        /// </summary>
+        public void RestartApp(string packageName) {
+            Send(CommandTypes.RestartApp, JsonBytes(new PackageNamePayload(packageName)));
+        }
+
+        /// <summary>
+        /// Asks the Admin App to leave the home screen.
+        /// </summary>
+        public void ExitLauncher() {
+            Send(CommandTypes.ExitHomeScreen);
+        }
+
         /// <summary>
         /// Asks the Admin App to power off.
         /// </summary>
@@ -137,7 +174,6 @@ namespace MXR.SDK {
         public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
         public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
         public void SendAnalyticsEvent(string eventJson) { LogIgnored(nameof(SendAnalyticsEvent)); }
-        public void ExitLauncher() { LogIgnored(nameof(ExitLauncher)); }
         public void RequestCastingCode() { LogIgnored(nameof(RequestCastingCode)); }
         public void StopCasting() { LogIgnored(nameof(StopCasting)); }
         public void UploadDeviceLogs() { LogIgnored(nameof(UploadDeviceLogs)); }
@@ -257,18 +293,26 @@ namespace MXR.SDK {
         }
 
         private void Send(string type) {
+            Send(type, null);
+        }
+
+        private void Send(string type, byte[] payload) {
             if (!IsConnectedToAdminApp) {
                 Log(LogType.Warning, type + " ignored. System is not available (not connected to the Admin App).");
                 return;
             }
 
             try {
-                if (!_client.TrySend(type)) {
+                if (!_client.TrySend(type, payload)) {
                     Log(LogType.Warning, type + " ignored. System is not available (not connected to the Admin App).");
                 }
             } catch (Exception ex) {
                 Log(LogType.Error, type + " failed: " + ex.Message);
             }
+        }
+
+        private static byte[] JsonBytes(object value) {
+            return Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(value));
         }
 
         private void LogIgnored(string method) {

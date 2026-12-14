@@ -470,6 +470,17 @@ namespace MXR.SDK.Transport.Tests {
         }
 
         [Test]
+        public void Send_WithPayload_WritesTheJsonBody() {
+            CompatibleHello();
+            var payload = Encoding.UTF8.GetBytes("{\"packageName\":\"com.example.app\"}");
+
+            _session.Send(CommandTypes.KillApp, payload);
+
+            var sent = LastOfType(DecodeAll(_pipe.Written()), CommandTypes.KillApp);
+            Assert.AreEqual("{\"packageName\":\"com.example.app\"}", Encoding.UTF8.GetString(sent.Payload));
+        }
+
+        [Test]
         public void Send_BeforeHandshake_Throws() {
             Assert.Throws<InvalidOperationException>(() => _session.Send(CommandTypes.PowerOff));
         }
