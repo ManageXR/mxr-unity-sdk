@@ -237,6 +237,37 @@ namespace MXR.SDK.Transport {
             SessionEventReceived?.Invoke(next);
         }
 
+        /// <summary>
+        /// Sends one domain command on the connected session.
+        /// Returns false when the session is not connected.
+        /// </summary>
+        internal bool TrySend(string type) {
+            return TrySend(type, null);
+        }
+
+        /// <summary>
+        /// Sends one domain command on the connected session.
+        /// <paramref name="payload"/> is the JSON body, or null when the command has none.
+        /// Returns false when the session is not connected.
+        /// </summary>
+        internal bool TrySend(string type, byte[] payload) {
+            SocketSession session;
+            lock (_stateLock) {
+                if (_disposed || _state != State.Connected) {
+                    return false;
+                }
+
+                session = _session;
+            }
+
+            if (session == null) {
+                return false;
+            }
+
+            session.Send(type, payload);
+            return true;
+        }
+
         private void OnResume() {
             Task run;
             lock (_stateLock) {

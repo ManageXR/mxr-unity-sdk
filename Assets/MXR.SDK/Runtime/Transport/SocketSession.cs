@@ -131,6 +131,47 @@ namespace MXR.SDK.Transport {
         }
 
         /// <summary>
+        /// Sends one domain command with an empty payload.
+        /// The Admin App answers with <c>sys/reply</c> or <c>sys/err</c>.
+        /// </summary>
+        public void Send(string type) {
+            Send(type, null);
+        }
+
+        /// <summary>
+        /// Sends one domain command. <paramref name="payload"/> is the JSON body, or null when the command has none.
+        /// The Admin App answers with <c>sys/reply</c> or <c>sys/err</c>.
+        /// </summary>
+        public void Send(string type, byte[] payload) {
+            ThrowIfDisposed();
+            if (type == null) {
+                throw new ArgumentNullException(nameof(type));
+            }
+
+            if (type.Length == 0) {
+                throw new ArgumentException("Command type is required.", nameof(type));
+            }
+
+            if (_handshake == null || _handshake.Compatibility != Compatibility.Compatible) {
+                throw new InvalidOperationException("Send requires a compatible handshake.");
+            }
+
+            if (_connection.IsClosed) {
+                throw new IOException(_connection.CloseReason);
+            }
+
+            var id = NextId();
+            lock (_idLock) {
+                SendTracked(new Envelope {
+                    V = _protocol,
+                    Type = type,
+                    Id = id,
+                    Payload = payload
+                }, _postHelloCodec);
+            }
+        }
+
+        /// <summary>
         /// Reads the next inbound ack, snapshot, reply, push, channel failure, incompatible hello, or close.
         /// An inbound <c>sys/ack</c> is <see cref="SessionEventKind.PeerAck"/> and never a snapshot.
         /// </summary>
