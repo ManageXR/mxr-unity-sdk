@@ -276,10 +276,16 @@ namespace MXR.SDK {
         public void UploadDeviceLogs() {
             Send(CommandTypes.UploadDeviceLogs);
         }
-
+        
         public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
         public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
-        public void SendAnalyticsEvent(string eventJson) { LogIgnored(nameof(SendAnalyticsEvent)); }
+        
+        /// <summary>
+        /// Sends an analytics event. <paramref name="eventJson"/> is the body of <c>analytics/log</c>.
+        /// </summary>
+        public void SendAnalyticsEvent(string eventJson) {
+            Send(Analytics.Log, Encoding.UTF8.GetBytes(eventJson));
+        }
         
         /// <summary>
         /// Asks the Admin App for a casting code. The <c>sys/reply</c> body is <see cref="CastingCodeStatus"/>.
