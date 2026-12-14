@@ -7,6 +7,7 @@ using MXR.SDK.Protocol.Subscriptions;
 using MXR.SDK.Transport;
 
 using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 
 using UnityEngine;
 
@@ -25,6 +26,8 @@ namespace MXR.SDK {
         private string _lastRuntimeSettings = string.Empty;
         private string _lastDeviceStatus = string.Empty;
         private string _lastDeviceData = string.Empty;
+        private string _lastWifiNetworks = string.Empty;
+        private string _lastWifiConnectionStatus = string.Empty;
 
         /// <summary>
         /// Binds the Admin App socket and applies state-channel snapshots on the player thread.
@@ -56,7 +59,24 @@ namespace MXR.SDK {
 
         public List<ScannedWifiNetwork> WifiNetworks { get; private set; }
 
-        public ScannedWifiNetwork CurrentNetwork => null;
+        public ScannedWifiNetwork CurrentNetwork {
+            get {
+                var status = WifiConnectionStatus;
+                var networks = WifiNetworks;
+                if (status == null || networks == null || string.IsNullOrEmpty(status.ssid)) {
+                    return null;
+                }
+
+                for (var i = 0; i < networks.Count; i++) {
+                    var network = networks[i];
+                    if (network != null && string.Equals(status.ssid, network.ssid)) {
+                        return network;
+                    }
+                }
+
+                return null;
+            }
+        }
 
         public CastingCodeStatus CastingCodeStatus { get; private set; }
 
@@ -163,14 +183,66 @@ namespace MXR.SDK {
         public void Reboot() {
             Send(CommandTypes.PowerReboot);
         }
+
+        /// <summary>
+        /// Asks the Admin App for the current Wi-Fi connection.
+        /// </summary>
+        public void RefreshWifiConnectionStatus() {
+            Send(CommandTypes.WifiConnectionStatus);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to scan for Wi-Fi networks.
+        /// </summary>
+        public void RefreshWifiNetworks() {
+            Send(CommandTypes.WifiScan);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to connect to a network. A null password is sent as an empty string.
+        /// </summary>
+        public void ConnectToWifiNetwork(string ssid, string password) {
+            if (password == null) {
+                password = string.Empty;
+            }
+
+            Send(CommandTypes.WifiConnect, JsonBytes(new WifiNetworkPayload(ssid, password)));
+        }
+
+        /// <summary>
+        /// Asks the Admin App to connect to an enterprise network.
+        /// </summary>
+        public void ConnectToEnterpriseWifiNetwork(EnterpriseWifiConnectionRequest request) {
+            if (request == null) {
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            var json = JsonConvert.SerializeObject(request, Formatting.None, new StringEnumConverter());
+            Send(CommandTypes.WifiConnect, Encoding.UTF8.GetBytes(json));
+        }
+
+        /// <summary>
+        /// Asks the Admin App to turn Wi-Fi off.
+        /// </summary>
+        public void DisableWifi() {
+            Send(CommandTypes.WifiDisable);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to turn Wi-Fi on.
+        /// </summary>
+        public void EnableWifi() {
+            Send(CommandTypes.WifiEnable);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to forget a network. The body is the SSID only.
+        /// </summary>
+        public void ForgetWifiNetwork(string ssid) {
+            Send(CommandTypes.WifiForget, JsonBytes(new WifiNetworkPayload(ssid, null)));
+        }
+        
         public void Sync() { LogIgnored(nameof(Sync)); }
-        public void RefreshWifiConnectionStatus() { LogIgnored(nameof(RefreshWifiConnectionStatus)); }
-        public void RefreshWifiNetworks() { LogIgnored(nameof(RefreshWifiNetworks)); }
-        public void ConnectToWifiNetwork(string ssid, string password) { LogIgnored(nameof(ConnectToWifiNetwork)); }
-        public void ConnectToEnterpriseWifiNetwork(EnterpriseWifiConnectionRequest enterpriseWifiConnectionRequest) { LogIgnored(nameof(ConnectToEnterpriseWifiNetwork)); }
-        public void DisableWifi() { LogIgnored(nameof(DisableWifi)); }
-        public void EnableWifi() { LogIgnored(nameof(EnableWifi)); }
-        public void ForgetWifiNetwork(string ssid) { LogIgnored(nameof(ForgetWifiNetwork)); }
         public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
         public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
         public void SendAnalyticsEvent(string eventJson) { LogIgnored(nameof(SendAnalyticsEvent)); }
@@ -221,6 +293,16 @@ namespace MXR.SDK {
 
             if (channel == StateChannelNames.DeviceData) {
                 ApplyDeviceData(json);
+                return;
+            }
+
+            if (channel == StateChannelNames.WifiNetworks) {
+                ApplyWifiNetworks(json);
+                return;
+            }
+
+            if (channel == StateChannelNames.WifiConnectionStatus) {
+                ApplyWifiConnectionStatus(json);
             }
         }
 
@@ -267,6 +349,36 @@ namespace MXR.SDK {
             _lastDeviceData = json;
             DeviceData = data;
             OnDeviceDataChange?.Invoke(data);
+        }
+
+        private void ApplyWifiNetworks(string json) {
+            if (json.Equals(_lastWifiNetworks)) {
+                return;
+            }
+
+            var networks = Deserialize<List<ScannedWifiNetwork>>(json, nameof(WifiNetworks));
+            if (networks == null) {
+                return;
+            }
+
+            _lastWifiNetworks = json;
+            WifiNetworks = networks;
+            OnWifiNetworksChange?.Invoke(networks);
+        }
+
+        private void ApplyWifiConnectionStatus(string json) {
+            if (json.Equals(_lastWifiConnectionStatus)) {
+                return;
+            }
+
+            var status = Deserialize<WifiConnectionStatus>(json, nameof(WifiConnectionStatus));
+            if (status == null) {
+                return;
+            }
+
+            _lastWifiConnectionStatus = json;
+            WifiConnectionStatus = status;
+            OnWifiConnectionStatusChange?.Invoke(status);
         }
 
         private T Deserialize<T>(string json, string label) where T : class {

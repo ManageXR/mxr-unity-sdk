@@ -17,5 +17,19 @@ namespace MXR.SDK.Protocol.Subscriptions {
         /// Device data snapshot channel.
         /// </summary>
         public const string DeviceData = "deviceData";
+
+        /// <summary>
+        /// Wi-Fi scan results. The Admin App publishes <c>wifiNetworks</c> after <c>wifi/scan</c> and <c>wifi/enable</c>.
+        /// <c>stateReply</c> answers <c>state/unknownChannel</c> for this name and the transport then drops the subscription,
+        /// so the session does not subscribe. A push is still applied if one arrives.
+        /// </summary>
+        public const string WifiNetworks = "wifiNetworks";
+
+        /// <summary>
+        /// Current Wi-Fi connection. The Admin App publishes <c>wifiConnectionStatus</c> after <c>wifi/connectionStatus</c>.
+        /// <c>stateReply</c> answers <c>state/unknownChannel</c> for this name and the transport then drops the subscription,
+        /// so the session does not subscribe. A push is still applied if one arrives.
+        /// </summary>
+        public const string WifiConnectionStatus = "wifiConnectionStatus";
     }
 }

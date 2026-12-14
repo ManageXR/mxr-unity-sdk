@@ -11,5 +11,12 @@ namespace MXR.SDK.Protocol {
         public const string KillApp = "app/kill";
         public const string RestartApp = "app/restart";
         public const string RetryAppDownload = "app/retryDownload";
+
+        public const string WifiScan = "wifi/scan";
+        public const string WifiEnable = "wifi/enable";
+        public const string WifiConnectionStatus = "wifi/connectionStatus";
+        public const string WifiConnect = "wifi/connect";
+        public const string WifiForget = "wifi/forget";
+        public const string WifiDisable = "wifi/disable";
     }
 }
