@@ -2,7 +2,8 @@ using Newtonsoft.Json;
 
 namespace MXR.SDK.Protocol {
     /// <summary>
-    /// JSON body for <c>app/kill</c>, <c>app/restart</c>, and <c>app/retryDownload</c>.
+    /// JSON body for <c>app/kill</c>, <c>app/restart</c>, <c>app/retryDownload</c>, and
+    /// <c>runtimeSettings/overrideKioskApp</c>.
     /// The field name matches Admin App <c>AppBase.packageName</c>.
     /// </summary>
     public sealed class PackageNamePayload {

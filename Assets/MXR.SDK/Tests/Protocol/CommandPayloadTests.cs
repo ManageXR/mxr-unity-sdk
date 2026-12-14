@@ -27,6 +27,9 @@ namespace MXR.SDK.Protocol.Tests {
             Assert.AreEqual("wifi/connect", CommandTypes.WifiConnect);
             Assert.AreEqual("wifi/forget", CommandTypes.WifiForget);
             Assert.AreEqual("wifi/disable", CommandTypes.WifiDisable);
+            Assert.AreEqual("runtimeSettings/enableKiosk", CommandTypes.EnableKiosk);
+            Assert.AreEqual("runtimeSettings/disableKiosk", CommandTypes.DisableKiosk);
+            Assert.AreEqual("runtimeSettings/overrideKioskApp", CommandTypes.OverrideKioskApp);
         }
 
         [Test]
