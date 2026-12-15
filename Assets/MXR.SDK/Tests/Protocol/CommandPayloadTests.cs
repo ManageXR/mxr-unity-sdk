@@ -34,6 +34,7 @@ namespace MXR.SDK.Protocol.Tests {
             Assert.AreEqual("diagnostics/checkDb", Commands.CheckDb);
             Assert.AreEqual("casting/requestCode", Commands.RequestCastingCode);
             Assert.AreEqual("casting/stop", Commands.StopCasting);
+            Assert.AreEqual("app/setHomeScreenState", Commands.SetHomeScreenState);
         }
 
         [Test]

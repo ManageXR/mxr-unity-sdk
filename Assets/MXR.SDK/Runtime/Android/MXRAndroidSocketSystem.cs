@@ -98,6 +98,8 @@ namespace MXR.SDK {
         public event Action OnTerminationNotification;
         public event Action<UserIdentityRequest> OnUserIdentityRequest;
 
+        public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
+
         /// <summary>
         /// Raises <see cref="OnDeviceDataChange"/> with the snapshot already received.
         /// </summary>
@@ -277,8 +279,16 @@ namespace MXR.SDK {
             Send(Commands.UploadDeviceLogs);
         }
         
-        public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
-        public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
+        /// <summary>
+        /// Sends home screen state to Admin App
+        /// </summary>
+        public void SendHomeScreenState(HomeScreenState state) {
+            if (state == null) {
+                throw new ArgumentNullException(nameof(state));
+            }
+
+            Send(Commands.SetHomeScreenState, Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(state)));
+        }
         
         /// <summary>
         /// Sends an analytics event. <paramref name="eventJson"/> is the body of <c>analytics/log</c>.
