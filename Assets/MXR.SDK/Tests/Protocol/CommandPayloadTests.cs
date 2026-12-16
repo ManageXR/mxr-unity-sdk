@@ -15,25 +15,25 @@ namespace MXR.SDK.Protocol.Tests {
 
         [Test]
         public void CommandTypes_MatchAdminAppEnvelopeTypes() {
-            Assert.AreEqual("power/off", CommandTypes.PowerOff);
-            Assert.AreEqual("power/reboot", CommandTypes.PowerReboot);
-            Assert.AreEqual("app/exitHomeScreen", CommandTypes.ExitHomeScreen);
-            Assert.AreEqual("app/kill", CommandTypes.KillApp);
-            Assert.AreEqual("app/restart", CommandTypes.RestartApp);
-            Assert.AreEqual("app/retryDownload", CommandTypes.RetryAppDownload);
-            Assert.AreEqual("wifi/scan", CommandTypes.WifiScan);
-            Assert.AreEqual("wifi/enable", CommandTypes.WifiEnable);
-            Assert.AreEqual("wifi/connectionStatus", CommandTypes.WifiConnectionStatus);
-            Assert.AreEqual("wifi/connect", CommandTypes.WifiConnect);
-            Assert.AreEqual("wifi/forget", CommandTypes.WifiForget);
-            Assert.AreEqual("wifi/disable", CommandTypes.WifiDisable);
-            Assert.AreEqual("runtimeSettings/enableKiosk", CommandTypes.EnableKiosk);
-            Assert.AreEqual("runtimeSettings/disableKiosk", CommandTypes.DisableKiosk);
-            Assert.AreEqual("runtimeSettings/overrideKioskApp", CommandTypes.OverrideKioskApp);
-            Assert.AreEqual("diagnostics/uploadLogs", CommandTypes.UploadDeviceLogs);
-            Assert.AreEqual("diagnostics/checkDb", CommandTypes.CheckDb);
-            Assert.AreEqual("casting/requestCode", CommandTypes.RequestCastingCode);
-            Assert.AreEqual("casting/stop", CommandTypes.StopCasting);
+            Assert.AreEqual("power/off", Commands.PowerOff);
+            Assert.AreEqual("power/reboot", Commands.PowerReboot);
+            Assert.AreEqual("app/exitHomeScreen", Commands.ExitHomeScreen);
+            Assert.AreEqual("app/kill", Commands.KillApp);
+            Assert.AreEqual("app/restart", Commands.RestartApp);
+            Assert.AreEqual("app/retryDownload", Commands.RetryAppDownload);
+            Assert.AreEqual("wifi/scan", Commands.WifiScan);
+            Assert.AreEqual("wifi/enable", Commands.WifiEnable);
+            Assert.AreEqual("wifi/connectionStatus", Commands.WifiConnectionStatus);
+            Assert.AreEqual("wifi/connect", Commands.WifiConnect);
+            Assert.AreEqual("wifi/forget", Commands.WifiForget);
+            Assert.AreEqual("wifi/disable", Commands.WifiDisable);
+            Assert.AreEqual("runtimeSettings/enableKiosk", Commands.EnableKiosk);
+            Assert.AreEqual("runtimeSettings/disableKiosk", Commands.DisableKiosk);
+            Assert.AreEqual("runtimeSettings/overrideKioskApp", Commands.OverrideKioskApp);
+            Assert.AreEqual("diagnostics/uploadLogs", Commands.UploadDeviceLogs);
+            Assert.AreEqual("diagnostics/checkDb", Commands.CheckDb);
+            Assert.AreEqual("casting/requestCode", Commands.RequestCastingCode);
+            Assert.AreEqual("casting/stop", Commands.StopCasting);
         }
 
         [Test]

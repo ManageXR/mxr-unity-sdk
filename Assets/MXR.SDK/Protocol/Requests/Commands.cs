@@ -3,7 +3,7 @@ namespace MXR.SDK.Protocol {
     /// Domain command routing keys. These are envelope <c>type</c> values, not <see cref="ProtocolTypes"/>.
     /// The strings match the Admin App <c>IpcRequest.Command</c> types.
     /// </summary>
-    public static class CommandTypes {
+    public static class Commands {
         public const string PowerOff = "power/off";
         public const string PowerReboot = "power/reboot";
 
