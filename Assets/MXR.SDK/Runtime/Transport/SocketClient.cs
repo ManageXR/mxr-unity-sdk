@@ -251,6 +251,15 @@ namespace MXR.SDK.Transport {
         /// Returns false when the session is not connected.
         /// </summary>
         internal bool TrySend(string type, byte[] payload) {
+            return TrySend(type, payload, null);
+        }
+
+        /// <summary>
+        /// Sends one domain command on the connected session.
+        /// <paramref name="onId"/> runs after the id is chosen and before the frame is written.
+        /// Returns false when the session is not connected. <paramref name="onId"/> is not called in that case.
+        /// </summary>
+        internal bool TrySend(string type, byte[] payload, Action<long> onId) {
             SocketSession session;
             lock (_stateLock) {
                 if (_disposed || _state != State.Connected) {
@@ -264,7 +273,7 @@ namespace MXR.SDK.Transport {
                 return false;
             }
 
-            session.Send(type, payload);
+            session.Send(type, payload, onId);
             return true;
         }
 
