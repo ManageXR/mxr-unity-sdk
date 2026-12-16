@@ -450,6 +450,30 @@ namespace MXR.SDK.Transport.Tests {
             }
         }
 
+        [Test]
+        public void Send_AfterHandshake_WritesPowerCommands() {
+            CompatibleHello();
+
+            _session.Send(CommandTypes.PowerOff);
+            _session.Send(CommandTypes.PowerReboot);
+
+            var written = DecodeAll(_pipe.Written());
+            var off = LastOfType(written, CommandTypes.PowerOff);
+            var reboot = LastOfType(written, CommandTypes.PowerReboot);
+            Assert.IsTrue(off.Id.HasValue);
+            Assert.IsNull(off.Payload);
+            Assert.IsTrue(reboot.Id.HasValue);
+            Assert.IsNull(reboot.Payload);
+            Assert.AreNotEqual(off.Id, reboot.Id);
+            Assert.IsTrue(PendingAck(_acks, reboot.Id.Value));
+            Assert.IsTrue(PendingReply(_replies, reboot.Id.Value));
+        }
+
+        [Test]
+        public void Send_BeforeHandshake_Throws() {
+            Assert.Throws<InvalidOperationException>(() => _session.Send(CommandTypes.PowerOff));
+        }
+
         static EpipeException BrokenPipe() {
             return new EpipeException(7, write: true);
         }
