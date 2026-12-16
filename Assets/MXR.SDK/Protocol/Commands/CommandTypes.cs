@@ -18,5 +18,9 @@ namespace MXR.SDK.Protocol {
         public const string WifiConnect = "wifi/connect";
         public const string WifiForget = "wifi/forget";
         public const string WifiDisable = "wifi/disable";
+
+        public const string EnableKiosk = "runtimeSettings/enableKiosk";
+        public const string DisableKiosk = "runtimeSettings/disableKiosk";
+        public const string OverrideKioskApp = "runtimeSettings/overrideKioskApp";
     }
 }

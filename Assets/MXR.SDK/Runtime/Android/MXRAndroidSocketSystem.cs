@@ -126,9 +126,28 @@ namespace MXR.SDK {
             }
         }
 
-        public void DisableKioskMode() { LogIgnored(nameof(DisableKioskMode)); }
-        public void EnableKioskMode() { LogIgnored(nameof(EnableKioskMode)); }
-        public void OverrideKioskApp(string packageName) { LogIgnored(nameof(OverrideKioskApp)); }
+        /// <summary>
+        /// Asks the Admin App to disable kiosk mode. That envelope is <c>runtimeSettings/disableKiosk</c>,
+        /// which the Admin App handles as <c>FORCE_DEFAULT_DEVICE_EXPERIENCE</c>.
+        /// </summary>
+        public void DisableKioskMode() {
+            Send(CommandTypes.DisableKiosk);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to enable kiosk mode. That envelope is <c>runtimeSettings/enableKiosk</c>,
+        /// which the Admin App handles as <c>STOP_FORCING_DEFAULT_DEVICE_EXPERIENCE</c>.
+        /// </summary>
+        public void EnableKioskMode() {
+            Send(CommandTypes.EnableKiosk);
+        }
+
+        /// <summary>
+        /// Asks the Admin App to set the kiosk app.
+        /// </summary>
+        public void OverrideKioskApp(string packageName) {
+            Send(CommandTypes.OverrideKioskApp, JsonBytes(new PackageNamePayload(packageName)));
+        }
         /// <summary>
         /// Asks the Admin App to kill the app.
         /// </summary>
