@@ -12,6 +12,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/MXR.SDK/Tests/Protocol/**/*.cs" />
+    <Compile Include="../../Assets/MXR.SDK/Runtime/Transport/Libc/ILibc.cs" />
+    <Compile Include="../../Assets/MXR.SDK/Runtime/Transport/Libc/LibcNative.cs" />
+    <Compile Include="../../Assets/MXR.SDK/Runtime/Transport/EpipeException.cs" />
+    <Compile Include="../../Assets/MXR.SDK/Runtime/Transport/Libc/LibcSocketStream.cs" />
+    <Compile Include="../../Assets/MXR.SDK/Tests/Transport/LibcSocketStreamTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../MXR.SDK.Protocol/MXR.SDK.Protocol.csproj" />
