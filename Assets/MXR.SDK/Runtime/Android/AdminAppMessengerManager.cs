@@ -1,6 +1,7 @@
 ﻿using System;
 
 using UnityEngine;
+using UnityEngine.Scripting;
 
 namespace MXR.SDK {
     /// <summary>
@@ -115,6 +116,7 @@ namespace MXR.SDK {
             /// Called by Java when bind status changes
             /// </summary>
             /// <param name="bound">New bound status</param>
+            [Preserve]
             public void onBindStatusToAdminAppChanged(bool bound) {
                 // Dispatch to Unity main thread since this is called from Android main thread
                 Dispatcher.RunOnMainThread(() => {
@@ -131,6 +133,7 @@ namespace MXR.SDK {
             /// </summary>
             /// <param name="what">The message type</param>
             /// <param name="json">Message data</param>
+            [Preserve]
             public void onMessageFromAdminApp(int what, string json) {
                 // Dispatch to Unity main thread since this is called from Android main thread
                 Dispatcher.RunOnMainThread(() => {
