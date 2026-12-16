@@ -37,6 +37,11 @@ namespace MXR.SDK.Protocol.Tests {
         }
 
         [Test]
+        public void Analytics_Log_MatchesAdminApp() {
+            Assert.AreEqual("analytics/log", Analytics.Log);
+        }
+
+        [Test]
         public void WifiNetworkPayload_Connect_SerializesSsidAndPassword() {
             var json = JsonConvert.SerializeObject(new WifiNetworkPayload("Cafe", "secret"));
             Assert.AreEqual("{\"ssid\":\"Cafe\",\"password\":\"secret\"}", json);
