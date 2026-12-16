@@ -19,4 +19,30 @@ namespace MXR.SDK.Protocol {
             PackageName = packageName;
         }
     }
+
+    /// <summary>
+    /// JSON body for <c>wifi/connect</c> and <c>wifi/forget</c>.
+    /// Field names match Admin App <c>WifiNetwork</c>. A null password is omitted, which is the forget shape.
+    /// </summary>
+    public sealed class WifiNetworkPayload {
+        /// <summary>
+        /// Network name.
+        /// </summary>
+        [JsonProperty("ssid")]
+        public string Ssid;
+
+        /// <summary>
+        /// Network password. Omitted when null.
+        /// </summary>
+        [JsonProperty("password", NullValueHandling = NullValueHandling.Ignore)]
+        public string Password;
+
+        /// <summary>
+        /// Creates a payload for a network. Pass a null password for <c>wifi/forget</c>.
+        /// </summary>
+        public WifiNetworkPayload(string ssid, string password) {
+            Ssid = ssid;
+            Password = password;
+        }
+    }
 }

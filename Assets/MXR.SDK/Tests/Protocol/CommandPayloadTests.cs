@@ -1,4 +1,5 @@
 using MXR.SDK.Protocol;
+using MXR.SDK.Protocol.Subscriptions;
 
 using Newtonsoft.Json;
 
@@ -20,6 +21,36 @@ namespace MXR.SDK.Protocol.Tests {
             Assert.AreEqual("app/kill", CommandTypes.KillApp);
             Assert.AreEqual("app/restart", CommandTypes.RestartApp);
             Assert.AreEqual("app/retryDownload", CommandTypes.RetryAppDownload);
+            Assert.AreEqual("wifi/scan", CommandTypes.WifiScan);
+            Assert.AreEqual("wifi/enable", CommandTypes.WifiEnable);
+            Assert.AreEqual("wifi/connectionStatus", CommandTypes.WifiConnectionStatus);
+            Assert.AreEqual("wifi/connect", CommandTypes.WifiConnect);
+            Assert.AreEqual("wifi/forget", CommandTypes.WifiForget);
+            Assert.AreEqual("wifi/disable", CommandTypes.WifiDisable);
+        }
+
+        [Test]
+        public void WifiNetworkPayload_Connect_SerializesSsidAndPassword() {
+            var json = JsonConvert.SerializeObject(new WifiNetworkPayload("Cafe", "secret"));
+            Assert.AreEqual("{\"ssid\":\"Cafe\",\"password\":\"secret\"}", json);
+        }
+
+        [Test]
+        public void WifiNetworkPayload_Forget_OmitsNullPassword() {
+            var json = JsonConvert.SerializeObject(new WifiNetworkPayload("Cafe", null));
+            Assert.AreEqual("{\"ssid\":\"Cafe\"}", json);
+        }
+
+        [Test]
+        public void WifiNetworkPayload_EmptyPassword_IsWritten() {
+            var json = JsonConvert.SerializeObject(new WifiNetworkPayload("Cafe", ""));
+            Assert.AreEqual("{\"ssid\":\"Cafe\",\"password\":\"\"}", json);
+        }
+
+        [Test]
+        public void WifiChannelNames_MatchAdminAppPushChannels() {
+            Assert.AreEqual("wifiNetworks", StateChannelNames.WifiNetworks);
+            Assert.AreEqual("wifiConnectionStatus", StateChannelNames.WifiConnectionStatus);
         }
     }
 }
