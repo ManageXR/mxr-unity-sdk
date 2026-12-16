@@ -20,6 +20,13 @@ namespace MXR.SDK.Protocol.Handshake {
             MaxDepth = JsonEnvelopeCodec.MaxParseDepth
         };
 
+        static HandshakeNegotiator() {
+            // Json.NET constructs these by reflection.
+            // The direct call keeps the constructor in a stripped player.
+            _ = new ServerHelloWire();
+            _ = new ErrorPayload();
+        }
+
         /// <summary>
         /// Default client implementation label when none is supplied by the caller.
         /// </summary>
@@ -50,11 +57,14 @@ namespace MXR.SDK.Protocol.Handshake {
                 throw new ArgumentNullException(nameof(payload));
             }
 
+            var payloadJson = JsonConvert.SerializeObject(payload, HelloPayloadSerializerSettings);
+            var payloadBytes = StrictUtf8.GetBytes(payloadJson);
+
             return new Envelope {
                 V = v,
                 Type = ProtocolTypes.Hello,
                 Id = id,
-                Payload = SerializeHelloPayload(payload)
+                Payload = payloadBytes
             };
         }
 
@@ -209,11 +219,6 @@ namespace MXR.SDK.Protocol.Handshake {
             return formats == null ? string.Empty : string.Join(", ", formats);
         }
 
-        static byte[] SerializeHelloPayload(HelloPayload payload) {
-            var json = JsonConvert.SerializeObject(payload, HelloPayloadSerializerSettings);
-            return StrictUtf8.GetBytes(json);
-        }
-
         static T DeserializeJson<T>(byte[] payload) {
             using (var stream = new MemoryStream(payload, writable: false))
             using (var textReader = new StreamReader(stream, StrictUtf8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: false))
@@ -224,6 +229,15 @@ namespace MXR.SDK.Protocol.Handshake {
         }
 
         sealed class ServerHelloWire {
+            // Json.NET uses these setters via reflection. These assignments keep them
+            // in stripped players without adding a Unity reference for [Preserve].
+            public ServerHelloWire() {
+                Protocol = null;
+                MinProtocol = null;
+                Formats = null;
+                Impl = null;
+            }
+
             [JsonProperty("protocol")]
             public int? Protocol { get; set; }
 

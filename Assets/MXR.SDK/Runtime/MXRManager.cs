@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 
 using UnityEngine;
@@ -124,7 +124,8 @@ namespace MXR.SDK {
 #if UNITY_EDITOR
                 System = MXREditorSystem.New();
 #elif UNITY_ANDROID
-                System = new MXRAndroidSystem();
+                // Assumed SOCKET_IPC is always on. The Admin App hands over a socket.
+                System = new MXRAndroidSocketSystem();
 #else
                 Debug.unityLogger.Log(LogType.Error, TAG, "MXRManager can only initialize in the Unity Editor and Android runtime.");
                 return null;
@@ -139,15 +140,15 @@ namespace MXR.SDK {
                     return null;
                 }
 #elif UNITY_ANDROID
-                if (system is MXRAndroidSystem)
+                if (system is MXRAndroidSocketSystem)
                     System = system;
                 else {
-                    Debug.unityLogger.LogError(TAG, "Must initialize MXRManager with MXRAndroidSystem when on an Android device.");
+                    Debug.unityLogger.LogError(TAG, "Must initialize MXRManager with MXRAndroidSocketSystem when on an Android device.");
                     return null;
                 }
 #else
                 Debug.unityLogger.LogError(TAG, "Must initialize MXRManager with MXREditorSystem when in the Unity Editor " +
-                    "or with MXRAndroidSystem when on an Android device.");
+                    "or with MXRAndroidSocketSystem when on an Android device.");
                 return null;
 #endif
             }

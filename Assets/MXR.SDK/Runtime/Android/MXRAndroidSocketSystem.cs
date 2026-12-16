@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+using MXR.SDK.Protocol.Subscriptions;
+using MXR.SDK.Transport;
+
+using Newtonsoft.Json;
+
+using UnityEngine;
+
+namespace MXR.SDK {
+    /// <summary>
+    /// Socket implementation of <see cref="IMXRSystem"/>.
+    /// <see cref="MXRManager.Init"/> constructs this on Android when no system is passed.
+    /// <see cref="DeviceData"/>, <see cref="DeviceStatus"/>, and <see cref="RuntimeSettingsSummary"/>
+    /// come from the socket state channels. Commands, Wi-Fi, home screen, casting, and analytics
+    /// have no socket message yet.
+    /// </summary>
+    public class MXRAndroidSocketSystem : IMXRSystem {
+        private static readonly string Tag = "MXRAndroidSocketSystem";
+
+        private readonly SocketClient _client;
+        private bool _connected;
+        private string _lastRuntimeSettings = string.Empty;
+        private string _lastDeviceStatus = string.Empty;
+        private string _lastDeviceData = string.Empty;
+
+        /// <summary>
+        /// Binds the Admin App socket and applies state-channel snapshots on the player thread.
+        /// </summary>
+        public MXRAndroidSocketSystem() {
+            _client = new SocketClient();
+            _client.StateChanged += OnClientState;
+            _client.SessionEventReceived += OnSessionEvent;
+            OnAvailabilityChange?.Invoke(false);
+            _client.Connect();
+        }
+
+        public bool LoggingEnabled { get; set; } = true;
+
+        public bool IsAdminAppInstalled =>
+            MXRAndroidUtils.NativeUtils.SafeCall<bool>("isAdminAppInstalled");
+
+        public bool IsConnectedToAdminApp => _client.CurrentState == SocketClient.State.Connected;
+
+        public bool IsAvailable => IsConnectedToAdminApp;
+
+        public DeviceData DeviceData { get; private set; }
+
+        public DeviceStatus DeviceStatus { get; private set; }
+
+        public RuntimeSettingsSummary RuntimeSettingsSummary { get; private set; }
+
+        public WifiConnectionStatus WifiConnectionStatus { get; private set; }
+
+        public List<ScannedWifiNetwork> WifiNetworks { get; private set; }
+
+        public ScannedWifiNetwork CurrentNetwork => null;
+
+        public CastingCodeStatus CastingCodeStatus { get; private set; }
+
+        public event Action<bool> OnAvailabilityChange;
+        public event Action<DeviceData> OnDeviceDataChange;
+        public event Action<DeviceStatus> OnDeviceStatusChange;
+        public event Action<RuntimeSettingsSummary> OnRuntimeSettingsSummaryChange;
+        public event Action<WifiConnectionStatus> OnWifiConnectionStatusChange;
+        public event Action<List<ScannedWifiNetwork>> OnWifiNetworksChange;
+        public event Action<LaunchMXRHomeScreenCommandData> OnLaunchMXRHomeScreenCommand;
+        public event Action<PlayVideoCommandData> OnPlayVideoCommand;
+        public event Action<PauseVideoCommandData> OnPauseVideoCommand;
+        public event Action<StopVideoCommandData> OnStopVideoCommand;
+        public event Action<ResumeVideoCommandData> OnResumeVideoCommand;
+        public event Action<CastingCodeStatus> OnCastingCodeStatusChanged;
+        public event Action OnHomeScreenStateRequest;
+        public event Action OnTerminationNotification;
+        public event Action<UserIdentityRequest> OnUserIdentityRequest;
+
+        /// <summary>
+        /// Raises <see cref="OnDeviceDataChange"/> with the snapshot already received.
+        /// </summary>
+        public void RefreshDeviceData() {
+            var data = DeviceData;
+            if (data != null) {
+                OnDeviceDataChange?.Invoke(data);
+            }
+        }
+
+        /// <summary>
+        /// Raises <see cref="OnDeviceStatusChange"/> with the snapshot already received.
+        /// </summary>
+        public void RefreshDeviceStatus() {
+            var status = DeviceStatus;
+            if (status != null) {
+                OnDeviceStatusChange?.Invoke(status);
+            }
+        }
+
+        /// <summary>
+        /// Raises <see cref="OnRuntimeSettingsSummaryChange"/> with the snapshot already received.
+        /// </summary>
+        public void RefreshRuntimeSettings() {
+            var summary = RuntimeSettingsSummary;
+            if (summary != null) {
+                OnRuntimeSettingsSummaryChange?.Invoke(summary);
+            }
+        }
+
+        public void DisableKioskMode() { LogIgnored(nameof(DisableKioskMode)); }
+        public void EnableKioskMode() { LogIgnored(nameof(EnableKioskMode)); }
+        public void OverrideKioskApp(string packageName) { LogIgnored(nameof(OverrideKioskApp)); }
+        public void KillApp(string packageName) { LogIgnored(nameof(KillApp)); }
+        public void RetryAppDownload(string packageName) { LogIgnored(nameof(RetryAppDownload)); }
+        public void RetryAppDownloads(IEnumerable<string> packageNames) { LogIgnored(nameof(RetryAppDownloads)); }
+        public void RestartApp(string packageName) { LogIgnored(nameof(RestartApp)); }
+        public void Shutdown() { LogIgnored(nameof(Shutdown)); }
+        public void Reboot() { LogIgnored(nameof(Reboot)); }
+        public void Sync() { LogIgnored(nameof(Sync)); }
+        public void RefreshWifiConnectionStatus() { LogIgnored(nameof(RefreshWifiConnectionStatus)); }
+        public void RefreshWifiNetworks() { LogIgnored(nameof(RefreshWifiNetworks)); }
+        public void ConnectToWifiNetwork(string ssid, string password) { LogIgnored(nameof(ConnectToWifiNetwork)); }
+        public void ConnectToEnterpriseWifiNetwork(EnterpriseWifiConnectionRequest enterpriseWifiConnectionRequest) { LogIgnored(nameof(ConnectToEnterpriseWifiNetwork)); }
+        public void DisableWifi() { LogIgnored(nameof(DisableWifi)); }
+        public void EnableWifi() { LogIgnored(nameof(EnableWifi)); }
+        public void ForgetWifiNetwork(string ssid) { LogIgnored(nameof(ForgetWifiNetwork)); }
+        public void SendHomeScreenState(HomeScreenState state) { LogIgnored(nameof(SendHomeScreenState)); }
+        public void SendUserIdentity(UserIdentityResponse response) { LogIgnored(nameof(SendUserIdentity)); }
+        public void SendAnalyticsEvent(string eventJson) { LogIgnored(nameof(SendAnalyticsEvent)); }
+        public void ExitLauncher() { LogIgnored(nameof(ExitLauncher)); }
+        public void RequestCastingCode() { LogIgnored(nameof(RequestCastingCode)); }
+        public void StopCasting() { LogIgnored(nameof(StopCasting)); }
+        public void UploadDeviceLogs() { LogIgnored(nameof(UploadDeviceLogs)); }
+
+        private void OnClientState(SocketClient.State state) {
+            Dispatcher.RunOnMainThread(() => {
+                if (state == SocketClient.State.Failed) {
+                    Log(LogType.Warning, "Socket failed: " + _client.Failure);
+                }
+
+                var connected = state == SocketClient.State.Connected;
+                if (_connected == connected) {
+                    return;
+                }
+
+                _connected = connected;
+                OnAvailabilityChange?.Invoke(connected);
+            });
+        }
+
+        private void OnSessionEvent(SessionEvent next) {
+            if (next.Kind != SessionEventKind.Snapshot && next.Kind != SessionEventKind.Push) {
+                return;
+            }
+
+            if (next.Payload == null || next.Payload.Length == 0) {
+                return;
+            }
+
+            var channel = next.Channel;
+            var json = Encoding.UTF8.GetString(next.Payload);
+            Dispatcher.RunOnMainThread(() => ApplySnapshot(channel, json));
+        }
+
+        private void ApplySnapshot(string channel, string json) {
+            if (channel == StateChannelNames.RuntimeSettings) {
+                ApplyRuntimeSettings(json);
+                return;
+            }
+
+            if (channel == StateChannelNames.DeviceStatus) {
+                ApplyDeviceStatus(json);
+                return;
+            }
+
+            if (channel == StateChannelNames.DeviceData) {
+                ApplyDeviceData(json);
+            }
+        }
+
+        private void ApplyRuntimeSettings(string json) {
+            if (json.Equals(_lastRuntimeSettings)) {
+                return;
+            }
+
+            var summary = Deserialize<RuntimeSettingsSummary>(json, nameof(RuntimeSettingsSummary));
+            if (summary == null) {
+                return;
+            }
+
+            _lastRuntimeSettings = json;
+            RuntimeSettingsSummary = summary;
+            OnRuntimeSettingsSummaryChange?.Invoke(summary);
+        }
+
+        private void ApplyDeviceStatus(string json) {
+            if (json.Equals(_lastDeviceStatus)) {
+                return;
+            }
+
+            var status = Deserialize<DeviceStatus>(json, nameof(DeviceStatus));
+            if (status == null) {
+                return;
+            }
+
+            _lastDeviceStatus = json;
+            DeviceStatus = status;
+            OnDeviceStatusChange?.Invoke(status);
+        }
+
+        private void ApplyDeviceData(string json) {
+            if (json.Equals(_lastDeviceData)) {
+                return;
+            }
+
+            var data = Deserialize<DeviceData>(json, nameof(DeviceData));
+            if (data == null) {
+                return;
+            }
+
+            _lastDeviceData = json;
+            DeviceData = data;
+            OnDeviceDataChange?.Invoke(data);
+        }
+
+        private T Deserialize<T>(string json, string label) where T : class {
+            try {
+                var settings = new JsonSerializerSettings {
+                    Error = (sender, args) => {
+                        Log(LogType.Warning, label + " field '" + args.ErrorContext.Path + "': " + args.ErrorContext.Error.Message);
+                        args.ErrorContext.Handled = true;
+                    }
+                };
+                var value = JsonConvert.DeserializeObject<T>(json, settings);
+                if (value == null) {
+                    Log(LogType.Warning, "Failed to deserialize " + label + ": result was null");
+                }
+
+                return value;
+            } catch (JsonException ex) {
+                Log(LogType.Error, "JSON deserialization error in " + label + ": " + ex.Message);
+                return null;
+            } catch (Exception ex) {
+                Log(LogType.Error, "Unexpected error in " + label + ": " + ex.GetType().Name + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        private void LogIgnored(string method) {
+            Log(LogType.Warning, method + " is not available on the socket system.");
+        }
+
+        private void Log(LogType logType, string message) {
+            if (LoggingEnabled) {
+                Debug.unityLogger.Log(logType, Tag, message);
+            }
+        }
+    }
+}
