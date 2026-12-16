@@ -31,5 +31,11 @@ namespace MXR.SDK.Protocol.Subscriptions {
         /// so the session does not subscribe. A push is still applied if one arrives.
         /// </summary>
         public const string WifiConnectionStatus = "wifiConnectionStatus";
+
+        /// <summary>
+        /// Inbound content commands. The Admin App accepts this subscription with an empty reply
+        /// and pushes <c>{action, data}</c> JSON to the Home Screen socket.
+        /// </summary>
+        public const string ContentCommand = "contentCommand";
     }
 }

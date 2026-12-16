@@ -247,6 +247,7 @@ namespace MXR.SDK.Transport {
                 Subscribe(StateChannelNames.DeviceData);
                 Subscribe(StateChannelNames.WifiNetworks);
                 Subscribe(StateChannelNames.WifiConnectionStatus);
+                Subscribe(StateChannelNames.ContentCommand);
 
                 SessionEvent next;
                 while (TryReadNext(out next)) {

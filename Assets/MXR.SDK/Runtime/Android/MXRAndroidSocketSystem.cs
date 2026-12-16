@@ -362,6 +362,11 @@ namespace MXR.SDK {
 
             var channel = next.Channel;
             var json = Encoding.UTF8.GetString(next.Payload);
+            if (channel == StateChannelNames.ContentCommand) {
+                Dispatcher.RunOnMainThread(() => ApplyContentCommand(json));
+                return;
+            }
+
             Dispatcher.RunOnMainThread(() => ApplySnapshot(channel, json));
         }
 
@@ -389,6 +394,47 @@ namespace MXR.SDK {
             if (channel == StateChannelNames.WifiConnectionStatus) {
                 ApplyWifiConnectionStatus(json);
             }
+        }
+
+        private void ApplyContentCommand(string json) {
+            try {
+                var command = JsonConvert.DeserializeObject<Dictionary<string, object>>(json);
+                if (command == null) {
+                    Log(LogType.Error, "Could not deserialize content command: " + json);
+                    return;
+                }
+
+                var action = command["action"].ToString();
+                var data = command["data"].ToString();
+                switch (action) {
+                    case Command.LAUNCH_ACTION:
+                        RaiseCommand(JsonUtility.FromJson<LaunchMXRHomeScreenCommandData>(data), OnLaunchMXRHomeScreenCommand);
+                        break;
+                    case Command.PLAY_VIDEO_ACTION:
+                        RaiseCommand(JsonUtility.FromJson<PlayVideoCommandData>(data), OnPlayVideoCommand);
+                        break;
+                    case Command.PAUSE_VIDEO_ACTION:
+                        RaiseCommand(JsonUtility.FromJson<PauseVideoCommandData>(data), OnPauseVideoCommand);
+                        break;
+                    case Command.STOP_VIDEO_ACTION:
+                        RaiseCommand(JsonUtility.FromJson<StopVideoCommandData>(data), OnStopVideoCommand);
+                        break;
+                    case Command.RESUME_VIDEO_ACTION:
+                        RaiseCommand(JsonUtility.FromJson<ResumeVideoCommandData>(data), OnResumeVideoCommand);
+                        break;
+                }
+            } catch (Exception ex) {
+                Log(LogType.Error, "Could not process content command: " + ex.Message);
+            }
+        }
+
+        private void RaiseCommand<T>(T data, Action<T> handler) where T : class {
+            if (data == null) {
+                Log(LogType.Error, "Could not deserialize command data string.");
+                return;
+            }
+
+            handler?.Invoke(data);
         }
 
         private void ApplyRuntimeSettings(string json) {

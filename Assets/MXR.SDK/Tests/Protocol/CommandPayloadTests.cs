@@ -58,6 +58,7 @@ namespace MXR.SDK.Protocol.Tests {
         public void WifiChannelNames_MatchAdminAppPushChannels() {
             Assert.AreEqual("wifiNetworks", StateChannelNames.WifiNetworks);
             Assert.AreEqual("wifiConnectionStatus", StateChannelNames.WifiConnectionStatus);
+            Assert.AreEqual("contentCommand", StateChannelNames.ContentCommand);
         }
     }
 }
